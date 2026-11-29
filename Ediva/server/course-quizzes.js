@@ -5,6 +5,7 @@ import { psicologiaTrabalhoQuiz } from './psychology-quiz.js'
 import { marketingDigitalQuiz } from './marketing-quiz.js'
 import { atendimentoAoClienteQuiz } from './customer-service-quiz.js'
 import { politicaCidadaniaQuiz } from './politics-quiz.js'
+import { primeiroEmpregoQuiz } from './first-job-quiz.js'
 
 export const courseQuizzes = {
   'auxiliar-financeiro': auxiliarFinanceiroQuiz,
@@ -14,6 +15,7 @@ export const courseQuizzes = {
   'marketing-digital': marketingDigitalQuiz,
   'atendimento-ao-cliente': atendimentoAoClienteQuiz,
   politica: politicaCidadaniaQuiz,
+  'primeiro-emprego': primeiroEmpregoQuiz,
   "adm": {
     "title": "Administra\u00e7\u00e3o",
     "modules": [

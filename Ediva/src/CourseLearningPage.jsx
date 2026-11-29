@@ -267,7 +267,7 @@ export default function CourseLearningPage({ course }) {
                     completionDisabled={completingModule !== null}
                     completionError={completionError?.moduleNumber === module.number ? completionError.message : undefined}
                     onComplete={completeModule}
-                    allowDownload={!hasAssessment}
+                    allowDownload={course.allowPdfDownload ?? !hasAssessment}
                   />
                 </CourseModuleCard>
               )
