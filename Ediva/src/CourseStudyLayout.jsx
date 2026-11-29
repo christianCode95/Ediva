@@ -1,7 +1,14 @@
-import { appLink } from './site-links.js'
+import { useEffect } from 'react'
+import { appLink, assetLink } from './site-links.js'
 import './CourseLearningPage.css'
 
 export default function CourseStudyLayout({ course, intro, children }) {
+  useEffect(() => {
+    const previousTitle = document.title
+    document.title = course.title + ' | EDIVA'
+    return () => { document.title = previousTitle }
+  }, [course.title])
+
   return (
     <main className="learning-page">
       <a className="learning-skip-link" href="#learning-main">Pular para o conteúdo do curso</a>
@@ -14,9 +21,15 @@ export default function CourseStudyLayout({ course, intro, children }) {
       </header>
 
       <section className="learning-content" id="learning-main" aria-labelledby="course-title" tabIndex="-1">
-        <p className="learning-eyebrow">ÁREA DE ESTUDOS</p>
-        <h1 id="course-title">{course.title}</h1>
-        <p className="learning-intro">{intro}</p>
+        <div className="learning-course-hero">
+          {course.image && <img src={assetLink(course.image)} alt="" width="72" height="72" />}
+          <div>
+            <p className="learning-eyebrow">Área de estudos</p>
+            <h1 id="course-title">{course.title}</h1>
+            {course.description && <p className="learning-course-description">{course.description}</p>}
+          </div>
+        </div>
+        {intro && <p className="learning-intro">{intro}</p>}
         {children}
       </section>
     </main>

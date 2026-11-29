@@ -24,6 +24,7 @@ export default function CourseLearningPage({ course }) {
   const [completionMessage, setCompletionMessage] = useState('')
   const [focusTarget, setFocusTarget] = useState('')
   const [answers, setAnswers] = useState([])
+  const [assessmentError, setAssessmentError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [completingModule, setCompletingModule] = useState(null)
   const [studySelection, setStudySelection] = useState(null)
@@ -60,10 +61,10 @@ export default function CourseLearningPage({ course }) {
     const animationFrame = window.requestAnimationFrame(() => {
       const target = document.getElementById(focusTarget)
       if (!target) return
-      target.focus()
+      target.focus({ preventScroll: true })
       target.scrollIntoView({
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        block: 'center',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        block: 'start',
       })
       setFocusTarget('')
     })
@@ -97,6 +98,12 @@ export default function CourseLearningPage({ course }) {
   function selectStudy(selection) {
     selectionVersion.current += 1
     setStudySelection(selection)
+  }
+
+  function visitModule(event, moduleNumber) {
+    event.preventDefault()
+    if (studySelection && studySelection.moduleNumber !== moduleNumber) selectStudy(null)
+    setFocusTarget('module-heading-' + moduleNumber)
   }
 
   async function continueModule(moduleNumber, method, { advance = true } = {}) {
@@ -164,7 +171,7 @@ export default function CourseLearningPage({ course }) {
     event.preventDefault()
     const unansweredIndex = answers.findIndex((answer) => !answer)
     if (unansweredIndex !== -1) {
-      setError('Responda todas as questões antes de enviar o questionário.')
+      setAssessmentError({ message: 'Responda todas as questões antes de enviar.', questionIndex: unansweredIndex })
       window.requestAnimationFrame(() => {
         document.getElementById('question-' + unansweredIndex + '-A')?.focus()
       })
@@ -172,7 +179,7 @@ export default function CourseLearningPage({ course }) {
     }
 
     setSubmitting(true)
-    setError('')
+    setAssessmentError(null)
     try {
       const response = await fetch('/api/courses/' + course.id + '/assessment', {
         method: 'POST',
@@ -197,7 +204,7 @@ export default function CourseLearningPage({ course }) {
       }))
       setFocusTarget(responseData.passed ? 'certificate-heading' : 'assessment-result')
     } catch (requestError) {
-      setError(requestError.message || 'Não foi possível conectar ao servidor.')
+      setAssessmentError({ message: requestError.message || 'Não foi possível corrigir. Tente novamente.' })
     } finally {
       setSubmitting(false)
     }
@@ -243,85 +250,122 @@ export default function CourseLearningPage({ course }) {
     ? 'Ver certificado'
     : hasAssessment ? 'Ir para o questionário final' : 'Concluir os módulos'
   const progressPercent = modules.length ? Math.round((completedModules.length / modules.length) * 100) : 0
+  const nextPendingModule = modules.find(({ number }) => !completedModules.includes(number))
+  const nextStepLabel = nextPendingModule
+    ? completedModules.length ? 'Continuar estudos' : 'Começar curso'
+    : hasAssessment ? finalLabel : 'Ver conclusão'
+  const moduleIndex = modules.map((module) => {
+    const isActive = studySelection?.moduleNumber === module.number
+    const status = completedModules.includes(module.number) ? 'Concluído' : isActive ? 'Em estudo' : 'A estudar'
+    return (
+      <li key={module.number}>
+        <a
+          href={'#module-heading-' + module.number}
+          aria-current={isActive ? 'location' : undefined}
+          onClick={(event) => visitModule(event, module.number)}
+        >
+          <span className="learning-index-number"><span className="sr-only">Módulo </span>{String(module.number).padStart(2, '0')}</span>
+          <span>{module.title}<small>{status}</small></span>
+        </a>
+      </li>
+    )
+  })
 
   return (
     <CourseStudyLayout
       course={course}
       intro="Escolha PDF ou videoaula. O botão para avançar fica abaixo da última página do PDF ou aparece quando a videoaula termina."
     >
-        <section className="learning-progress" aria-labelledby="progress-heading">
-          <div className="learning-progress-heading">
-            <strong id="progress-heading">Seu progresso</strong>
-            <span>{completedModules.length} de {modules.length} módulos concluídos</span>
+        <section className="learning-progress learning-progress--overview" aria-labelledby="progress-heading">
+          <div className="learning-progress-summary">
+            <div className="learning-progress-heading">
+              <h2 id="progress-heading">Seu progresso</h2>
+              <strong aria-hidden="true">{progressPercent}%</strong>
+            </div>
+            <p>{completedModules.length} de {modules.length} módulos concluídos</p>
+            <div
+              className="learning-progress-track"
+              role="progressbar"
+              aria-label="Progresso dos módulos do curso"
+              aria-valuemin="0"
+              aria-valuemax={modules.length}
+              aria-valuenow={completedModules.length}
+              aria-valuetext={completedModules.length + ' de ' + modules.length + ' módulos concluídos'}
+            >
+              <span aria-hidden="true" style={{ width: progressPercent + '%' }} />
+            </div>
           </div>
-          <div
-            className="learning-progress-track"
-            role="progressbar"
-            aria-label="Progresso dos módulos do curso"
-            aria-valuemin="0"
-            aria-valuemax={modules.length}
-            aria-valuenow={completedModules.length}
-            aria-valuetext={completedModules.length + ' de ' + modules.length + ' módulos concluídos'}
-          >
-            <span aria-hidden="true" style={{ width: progressPercent + '%' }} />
+          <div className="learning-resume">
+            <div>
+              <h2>{certificateAvailable ? 'Curso concluído' : 'Próximo passo'}</h2>
+              {nextPendingModule ? (
+                <p>Módulo {String(nextPendingModule.number).padStart(2, '0')} — {nextPendingModule.title}</p>
+              ) : (
+                <p>{certificateAvailable ? 'Seu certificado está disponível.' : hasAssessment ? 'Seu questionário está disponível.' : 'Todos os módulos estão concluídos.'}</p>
+              )}
+            </div>
+            <a
+              className="learning-button"
+              href={'#' + (nextPendingModule ? 'module-heading-' + nextPendingModule.number : finalHeading)}
+              onClick={(event) => {
+                if (nextPendingModule) visitModule(event, nextPendingModule.number)
+                else {
+                  event.preventDefault()
+                  setFocusTarget(finalHeading)
+                }
+              }}
+            >{nextStepLabel}</a>
           </div>
-          {hasAssessment && (
-            allModulesCompleted ? (
-              <a className="learning-text-link learning-assessment-link" href={certificateAvailable ? '#certificate-heading' : '#assessment-heading'}>
-                {certificateAvailable ? 'Ver certificado' : 'Ir para o questionário final'}
-              </a>
-            ) : (
-              <p className="learning-section-help learning-assessment-link">Conclua todos os módulos para abrir o questionário final.</p>
-            )
-          )}
         </section>
 
-        {error && <p className="learning-error" role="alert">{error}</p>}
         <p className="sr-only" role="status">{completionMessage}</p>
 
-        <section className="learning-modules" aria-labelledby="learning-modules-heading">
-          <h2 id="learning-modules-heading">Módulos do curso</h2>
-          <nav className="learning-module-shortcuts" aria-label="Ir para um módulo">
-            {modules.map((module) => (
-              <a
-                key={module.number}
-                href={'#module-heading-' + module.number}
-                aria-label={'Módulo ' + module.number + ' — ' + module.title}
-              >
-                {String(module.number).padStart(2, '0')}
-              </a>
-            ))}
+        <div className="learning-module-layout">
+          <nav className="learning-module-index learning-module-index--desktop" aria-label="Navegação dos módulos">
+            <h2>Módulos do curso</h2>
+            <ol>{moduleIndex}</ol>
           </nav>
-          <ol aria-label="Módulos">
-            {modules.map((module) => {
-              const isCompleted = completedModules.includes(module.number)
-              const nextModule = nextStudyModule(modules, module.number, completedModules, isCompleted)
+          <nav className="learning-module-index learning-module-index--compact" aria-label="Navegação dos módulos">
+            <details>
+              <summary>Ir para um módulo</summary>
+              <ol>{moduleIndex}</ol>
+            </details>
+          </nav>
+          <section className="learning-modules" aria-labelledby="learning-modules-heading">
+            <h2 id="learning-modules-heading">Aulas e materiais</h2>
+            <ol aria-label="Módulos">
+              {modules.map((module) => {
+                const isCompleted = completedModules.includes(module.number)
+                const isActive = studySelection?.moduleNumber === module.number
+                const nextModule = nextStudyModule(modules, module.number, completedModules, isCompleted)
 
-              return (
-                <CourseModuleCard
-                  key={module.number}
-                  module={module}
-                  isCompleted={isCompleted}
-                  status={isCompleted ? 'Módulo concluído' : undefined}
-                >
-                  <ModuleStudyMaterials
-                    courseId={course.id}
+                return (
+                  <CourseModuleCard
+                    key={module.number}
                     module={module}
                     isCompleted={isCompleted}
-                    completing={completingModule === module.number}
-                    completionDisabled={completingModule !== null}
-                    completionError={completionError?.moduleNumber === module.number ? completionError.message : undefined}
-                    studySelection={studySelection}
-                    onSelectStudy={selectStudy}
-                    onContinue={(method) => continueModule(module.number, method)}
-                    onVideoEnded={() => continueModule(module.number, 'video', { advance: false })}
-                    continueLabel={nextModule ? 'Próximo módulo' : finalLabel}
-                  />
-                </CourseModuleCard>
-              )
-            })}
-          </ol>
-        </section>
+                    isActive={isActive}
+                    status={isCompleted ? 'Concluído' : isActive ? 'Em estudo' : 'A estudar'}
+                  >
+                    <ModuleStudyMaterials
+                      courseId={course.id}
+                      module={module}
+                      isCompleted={isCompleted}
+                      completing={completingModule === module.number}
+                      completionDisabled={completingModule !== null}
+                      completionError={completionError?.moduleNumber === module.number ? completionError.message : undefined}
+                      studySelection={studySelection}
+                      onSelectStudy={selectStudy}
+                      onContinue={(method) => continueModule(module.number, method)}
+                      onVideoEnded={() => continueModule(module.number, 'video', { advance: false })}
+                      continueLabel={nextModule ? 'Próximo módulo' : finalLabel}
+                    />
+                  </CourseModuleCard>
+                )
+              })}
+            </ol>
+          </section>
+        </div>
 
         {allModulesCompleted && !hasAssessment && (
           <section className="learning-assessment" aria-labelledby="modules-completion-heading">
@@ -419,7 +463,7 @@ export default function CourseLearningPage({ course }) {
               </div>
             )}
 
-            <form id="assessment-form" onSubmit={submitAssessment}>
+            <form id="assessment-form" noValidate onSubmit={submitAssessment}>
               {moduleGroups.map((group) => (
                 <fieldset className="learning-question-group" key={group.number}>
                   <legend>{reviewSources ? group.title : `Módulo ${String(group.number).padStart(2, '0')} — ${group.title}`}</legend>
@@ -432,12 +476,17 @@ export default function CourseLearningPage({ course }) {
                             id={'question-' + question.index + '-' + option.key}
                             checked={answers[question.index] === option.key}
                             name={'question-' + question.index}
-                            onChange={() => setAnswers((current) => current.map((answer, index) => (
-                              index === question.index ? option.key : answer
-                            )))}
+                            onChange={() => {
+                              if (assessmentError?.questionIndex === question.index) setAssessmentError(null)
+                              setAnswers((current) => current.map((answer, index) => (
+                                index === question.index ? option.key : answer
+                              )))
+                            }}
                             type="radio"
                             value={option.key}
-                            aria-required="true"
+                            required
+                            aria-invalid={assessmentError?.questionIndex === question.index || undefined}
+                            aria-describedby={assessmentError?.questionIndex === question.index ? 'assessment-error' : undefined}
                           />
                           <span><strong>{option.key})</strong> {option.text}</span>
                         </label>
@@ -446,9 +495,13 @@ export default function CourseLearningPage({ course }) {
                   ))}
                 </fieldset>
               ))}
-              <button className="learning-button learning-submit" disabled={submitting} type="submit">
-                {submitting ? 'Corrigindo respostas…' : 'Enviar respostas'}
-              </button>
+              <div className="learning-assessment-feedback">
+                {assessmentError && <p className="learning-error" id="assessment-error" role="alert">{assessmentError.message}</p>}
+                <p className="learning-answer-count" role="status">{answers.filter(Boolean).length} de {answers.length} questões respondidas</p>
+                <button className="learning-button learning-submit" disabled={submitting} type="submit">
+                  {submitting ? 'Corrigindo respostas…' : 'Enviar respostas'}
+                </button>
+              </div>
             </form>
           </section>
         )}

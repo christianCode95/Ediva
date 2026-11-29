@@ -67,11 +67,12 @@ export default function ModuleStudyMaterials({
       )}
       {(module.videoUrl || module.url) && (
         <fieldset className="learning-study-methods">
-          <legend>Materiais do módulo {moduleLabel}</legend>
+          <legend className="sr-only">Materiais do módulo {moduleLabel}</legend>
           <div className="learning-study-choices">
             {module.url && (
               <button
                 type="button"
+                aria-label={'Ler PDF do módulo ' + moduleLabel}
                 aria-expanded={readingPdf}
                 aria-controls={panelId + '-pdf'}
                 onClick={() => selectMaterial('pdf')}
@@ -80,6 +81,7 @@ export default function ModuleStudyMaterials({
             {module.videoUrl && (
               <button
                 type="button"
+                aria-label={'Videoaula do módulo ' + moduleLabel}
                 aria-expanded={method === 'video'}
                 aria-controls={panelId + '-video'}
                 onClick={() => selectMaterial('video')}
