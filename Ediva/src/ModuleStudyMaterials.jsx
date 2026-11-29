@@ -1,8 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 
 const PdfLessonReader = lazy(() => import('./PdfLessonReader.jsx'))
-const playbackRates = [0.75, 1, 1.25, 1.5, 2]
-const playbackRateFormat = new Intl.NumberFormat('pt-BR')
 
 export default function ModuleStudyMaterials({
   courseId,
@@ -19,7 +17,6 @@ export default function ModuleStudyMaterials({
 }) {
   const [videoFailed, setVideoFailed] = useState(false)
   const [videoEnded, setVideoEnded] = useState(false)
-  const [playbackRate, setPlaybackRate] = useState(1)
   const videoRef = useRef(null)
   const panelId = 'study-' + courseId + '-' + module.number
   const moduleLabel = String(module.number).padStart(2, '0')
@@ -33,13 +30,6 @@ export default function ModuleStudyMaterials({
 
   function selectMaterial(nextMethod) {
     onSelectStudy(method === nextMethod ? null : { moduleNumber: module.number, method: nextMethod })
-  }
-
-  function changePlaybackRate(event) {
-    const rate = Number(event.target.value)
-    videoRef.current.defaultPlaybackRate = rate
-    videoRef.current.playbackRate = rate
-    setPlaybackRate(rate)
   }
 
   const continuation = onContinue && (readingPdf || (method === 'video' && isCompleted)) && (
@@ -128,7 +118,6 @@ export default function ModuleStudyMaterials({
                 if (canContinue) onVideoEnded()
               }
             }}
-            onRateChange={(event) => setPlaybackRate(event.currentTarget.playbackRate)}
             onError={() => setVideoFailed(true)}
             playsInline
             preload="none"
@@ -137,19 +126,6 @@ export default function ModuleStudyMaterials({
             Seu navegador não oferece suporte a este vídeo.
             {module.url ? ' Você pode estudar pelo PDF.' : ''}
           </video>
-          {!videoFailed && (
-            <label className="learning-playback-rate">
-              Velocidade
-              <select value={playbackRate} onChange={changePlaybackRate}>
-                {!playbackRates.includes(playbackRate) && (
-                  <option value={playbackRate}>{playbackRateFormat.format(playbackRate)}×</option>
-                )}
-                {playbackRates.map((rate) => (
-                  <option key={rate} value={rate}>{playbackRateFormat.format(rate)}×</option>
-                ))}
-              </select>
-            </label>
-          )}
           {videoFailed && (
             <p className="learning-error" role="alert">
               Não foi possível reproduzir a videoaula.

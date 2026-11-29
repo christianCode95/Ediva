@@ -368,26 +368,6 @@
   object-fit: contain;
 }
 
-.learning-playback-rate {
-  margin-top: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #40206f;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.learning-playback-rate select {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 1px solid #c9bbde;
-  border-radius: 8px;
-  color: inherit;
-  background: #fff;
-  font: inherit;
-}
-
 .learning-study-materials {
   min-width: 0;
   grid-column: 1 / -1;
