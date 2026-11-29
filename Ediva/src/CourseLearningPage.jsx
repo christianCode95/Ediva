@@ -247,7 +247,7 @@ export default function CourseLearningPage({ course }) {
   return (
     <CourseStudyLayout
       course={course}
-      intro="Escolha PDF ou videoaula e estude no seu ritmo. Ao terminar o vídeo, use o botão que aparece para avançar. No PDF, esse botão fica dentro do leitor."
+      intro="Escolha PDF ou videoaula. O botão para avançar fica abaixo da última página do PDF ou aparece quando a videoaula termina."
     >
         <section className="learning-progress" aria-labelledby="progress-heading">
           <div className="learning-progress-heading">
@@ -396,6 +396,7 @@ export default function CourseLearningPage({ course }) {
                           href={'#module-heading-' + moduleNumber}
                           onClick={(event) => {
                             event.preventDefault()
+                            selectStudy({ moduleNumber, method: module.url ? 'pdf' : 'video' })
                             setFocusTarget('module-heading-' + moduleNumber)
                           }}
                         >

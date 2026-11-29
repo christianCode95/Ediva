@@ -20,7 +20,8 @@
   gap: .35rem;
 }
 
-.pdf-lesson-toolbar :is(button, select),
+.pdf-lesson-toolbar select,
+.pdf-lesson-page-nav button,
 .pdf-lesson-status button {
   min-height: 2.75rem;
   padding: .4rem .65rem;
@@ -32,11 +33,15 @@
   font-size: .9rem;
 }
 
-.pdf-lesson-toolbar button:disabled {
+.pdf-lesson-toolbar select {
+  scroll-margin-block-start: .75rem;
+}
+
+.pdf-lesson-page-nav button:disabled {
   opacity: .6;
 }
 
-.pdf-lesson-toolbar button:not(:disabled),
+.pdf-lesson-page-nav button:not(:disabled),
 .pdf-lesson-status button,
 .pdf-lesson-transcript summary {
   cursor: pointer;
@@ -48,9 +53,7 @@
 }
 
 .pdf-lesson-scroll {
-  overflow: auto;
-  scrollbar-gutter: stable;
-  max-height: 70vh;
+  overflow-x: auto;
   background: #f4f1f8;
 }
 
@@ -71,5 +74,16 @@
 }
 
 .pdf-lesson-footer {
+  justify-content: space-between;
   border-top: 1px solid #e9e0f1;
+}
+
+.pdf-lesson-page-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+
+.pdf-lesson-footer .learning-study-completion {
+  margin-top: 0;
 }

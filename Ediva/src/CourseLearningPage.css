@@ -236,7 +236,7 @@
 
 .learning-study-methods {
   min-width: 0;
-  margin: 0 0 18px;
+  margin: 0;
   padding: 0;
   border: 0;
 }
@@ -254,35 +254,27 @@
   gap: 10px;
 }
 
-.learning-study-choices label {
+.learning-study-choices button {
   min-height: 48px;
   padding: 10px 14px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
   border: 1px solid #c9bbde;
   border-radius: 10px;
   color: #40206f;
   background: #fff;
+  font: inherit;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
 }
 
-.learning-study-choices label.is-selected {
+.learning-study-choices button:hover,
+.learning-study-choices button[aria-expanded="true"] {
   border-color: #6424c2;
   background: #f4edff;
 }
 
-.learning-study-choices input {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-  margin: 0;
-  accent-color: #6424c2;
-}
-
 .learning-study-panel {
+  margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid #e9e1f6;
 }
@@ -373,22 +365,6 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 12px;
-}
-
-.learning-reader-toggle {
-  min-height: 44px;
-  padding: 6px 14px;
-  border: 1px solid #c9bbde;
-  border-radius: 10px;
-  color: #4f1b99;
-  background: #fff;
-  font: inherit;
-  font-weight: 750;
-  cursor: pointer;
-}
-
-.learning-reader-toggle:hover {
-  background: #f4edff;
 }
 
 .learning-button {

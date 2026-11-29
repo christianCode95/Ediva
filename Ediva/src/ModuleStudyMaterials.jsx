@@ -21,26 +21,18 @@ export default function ModuleStudyMaterials({
   const [videoEnded, setVideoEnded] = useState(false)
   const [playbackRate, setPlaybackRate] = useState(1)
   const videoRef = useRef(null)
-  const pdfOpener = useRef(null)
   const panelId = 'study-' + courseId + '-' + module.number
   const moduleLabel = String(module.number).padStart(2, '0')
-  const selected = studySelection?.moduleNumber === module.number
-  const method = selected ? studySelection.method : module.url ? 'pdf' : 'video'
-  const readingPdf = selected && method === 'pdf' && Boolean(module.url)
+  const method = studySelection?.moduleNumber === module.number ? studySelection.method : null
+  const readingPdf = method === 'pdf'
   const canContinue = !completing && !completionDisabled
 
   useEffect(() => {
-    if (!selected || method !== 'video') videoRef.current?.pause()
-  }, [selected, method])
+    if (method !== 'video') videoRef.current?.pause()
+  }, [method])
 
   function selectMaterial(nextMethod) {
-    onSelectStudy({ moduleNumber: module.number, method: nextMethod })
-  }
-
-  function closeReader() {
-    onSelectStudy(null)
-    // The opener stays in the DOM while the reader is open.
-    pdfOpener.current?.focus()
+    onSelectStudy(method === nextMethod ? null : { moduleNumber: module.number, method: nextMethod })
   }
 
   function changePlaybackRate(event) {
@@ -50,7 +42,7 @@ export default function ModuleStudyMaterials({
     setPlaybackRate(rate)
   }
 
-  const continuation = onContinue && (isCompleted || readingPdf) && (
+  const continuation = onContinue && (readingPdf || (method === 'video' && isCompleted)) && (
     <div className="learning-study-completion">
       <button
         className="learning-button"
@@ -73,62 +65,44 @@ export default function ModuleStudyMaterials({
           A videoaula deste módulo ainda não está disponível. Você pode estudar pelo PDF.
         </p>
       )}
-      {module.videoUrl && module.url && (
+      {(module.videoUrl || module.url) && (
         <fieldset className="learning-study-methods">
           <legend>Materiais do módulo {moduleLabel}</legend>
           <div className="learning-study-choices">
-            <label className={method === 'pdf' ? 'is-selected' : undefined}>
-              <input
-                type="radio"
-                name={panelId + '-method'}
-                value="pdf"
-                checked={method === 'pdf'}
-                onChange={() => selectMaterial('pdf')}
+            {module.url && (
+              <button
+                type="button"
+                aria-expanded={readingPdf}
                 aria-controls={panelId + '-pdf'}
-              />
-              PDF
-            </label>
-            <label className={method === 'video' ? 'is-selected' : undefined}>
-              <input
-                type="radio"
-                name={panelId + '-method'}
-                value="video"
-                checked={method === 'video'}
-                onChange={() => selectMaterial('video')}
+                onClick={() => selectMaterial('pdf')}
+              >Ler PDF</button>
+            )}
+            {module.videoUrl && (
+              <button
+                type="button"
+                aria-expanded={method === 'video'}
                 aria-controls={panelId + '-video'}
-              />
-              Videoaula
-            </label>
+                onClick={() => selectMaterial('video')}
+              >Videoaula</button>
+            )}
           </div>
         </fieldset>
       )}
 
       {module.url && (
-        <div className="learning-study-panel" id={panelId + '-pdf'} hidden={method !== 'pdf'}>
-          <button
-            type="button"
-            className="learning-reader-toggle"
-            ref={pdfOpener}
-            aria-expanded={readingPdf}
-            aria-controls={panelId + '-reader'}
-            onClick={readingPdf ? closeReader : () => selectMaterial('pdf')}
-          >
-            {readingPdf ? 'Fechar PDF' : isCompleted ? 'Revisar PDF' : 'Abrir PDF'}
-          </button>
-          <div id={panelId + '-reader'}>
-            {readingPdf && (
-              <Suspense fallback={<p role="status">Abrindo leitor de PDF…</p>}>
-                <PdfLessonReader
-                  key={studySelection.page ?? 1}
-                  url={module.url}
-                  title={'PDF do módulo ' + moduleLabel + ' — ' + module.title}
-                  initialPage={studySelection.page}
-                >
-                  {continuation}
-                </PdfLessonReader>
-              </Suspense>
-            )}
-          </div>
+        <div className="learning-study-panel" id={panelId + '-pdf'} hidden={!readingPdf}>
+          {readingPdf && (
+            <Suspense fallback={<p role="status">Abrindo leitor de PDF…</p>}>
+              <PdfLessonReader
+                key={studySelection.page ?? 1}
+                url={module.url}
+                title={'PDF do módulo ' + moduleLabel + ' — ' + module.title}
+                initialPage={studySelection.page}
+              >
+                {continuation}
+              </PdfLessonReader>
+            </Suspense>
+          )}
         </div>
       )}
 
@@ -143,11 +117,8 @@ export default function ModuleStudyMaterials({
             aria-label={'Videoaula do módulo ' + moduleLabel + ' — ' + module.title}
             controls
             muted={false}
-            onPlay={() => {
-              if (!selected) selectMaterial('video')
-            }}
             onEnded={(event) => {
-              if (selected && method === 'video' && event.currentTarget.ended && !isCompleted && onVideoEnded) {
+              if (method === 'video' && event.currentTarget.ended && !isCompleted && onVideoEnded) {
                 setVideoEnded(true)
                 if (document.fullscreenElement === event.currentTarget) {
                   document.exitFullscreen().catch(() => {})
@@ -200,8 +171,6 @@ export default function ModuleStudyMaterials({
           {method === 'video' && continuation}
         </div>
       )}
-
-      {method === 'pdf' && !readingPdf && continuation}
     </div>
   )
 }

@@ -32,7 +32,7 @@ O site fica disponível em `http://localhost:5173`. Cadastros aceitam e-mails fi
 
 Depois de entrar na conta, escolha um curso com materiais na área do aluno ou no catálogo. Todos os módulos ficam disponíveis em qualquer ordem. Abra o PDF ou assista à videoaula no ritmo que preferir.
 
-O player permite adiantar, voltar e mudar a velocidade de reprodução. Quando o vídeo termina, a página registra a conclusão e exibe o botão “Próximo módulo”. No leitor de PDF, esse botão registra a conclusão e abre o próximo módulo disponível. O progresso fica salvo na conta e os materiais continuam disponíveis para revisão.
+O player permite adiantar, voltar e mudar a velocidade de reprodução. Quando o vídeo termina, a página registra a conclusão e exibe o botão “Próximo módulo”. No PDF, o botão fica abaixo da última página e registra a conclusão ao avançar. O progresso fica salvo na conta e os materiais continuam disponíveis para revisão.
 
 Nos cursos com avaliação, o questionário final é liberado após a conclusão de todos os módulos. Administração usa 90 questões, Marketing Digital e Atendimento ao Cliente usam 50 cada, RH e Auxiliar Financeiro usam 30 cada, Inteligência Artificial e Política e Cidadania usam 25 cada, e Aprender a Aprender, Psicologia no Trabalho e Primeiro Emprego usam 15 cada. Os gabaritos ficam apenas no servidor. É necessário acertar todas para concluir o curso e liberar o certificado, que pode ser salvo em PDF pela opção de impressão do navegador. Quando houver erros, a página indica o conteúdo para revisão.
 
