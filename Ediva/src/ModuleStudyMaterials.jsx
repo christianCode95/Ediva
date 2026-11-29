@@ -18,6 +18,7 @@ export default function ModuleStudyMaterials({
   continueLabel = 'Próximo módulo',
 }) {
   const [videoFailed, setVideoFailed] = useState(false)
+  const [videoEnded, setVideoEnded] = useState(false)
   const [playbackRate, setPlaybackRate] = useState(1)
   const videoRef = useRef(null)
   const pdfOpener = useRef(null)
@@ -49,7 +50,7 @@ export default function ModuleStudyMaterials({
     setPlaybackRate(rate)
   }
 
-  const continuation = onContinue && (
+  const continuation = onContinue && (isCompleted || readingPdf) && (
     <div className="learning-study-completion">
       <button
         className="learning-button"
@@ -146,11 +147,12 @@ export default function ModuleStudyMaterials({
               if (!selected) selectMaterial('video')
             }}
             onEnded={(event) => {
-              if (selected && method === 'video' && event.currentTarget.ended && !isCompleted && canContinue) {
+              if (selected && method === 'video' && event.currentTarget.ended && !isCompleted && onVideoEnded) {
+                setVideoEnded(true)
                 if (document.fullscreenElement === event.currentTarget) {
                   document.exitFullscreen().catch(() => {})
                 }
-                onVideoEnded?.()
+                if (canContinue) onVideoEnded()
               }
             }}
             onRateChange={(event) => setPlaybackRate(event.currentTarget.playbackRate)}
@@ -182,6 +184,18 @@ export default function ModuleStudyMaterials({
                 ? ' O material também está disponível em PDF.'
                 : ' Tente reproduzir novamente mais tarde.'}
             </p>
+          )}
+          {onVideoEnded && videoEnded && !isCompleted && (
+            <div className="learning-study-completion">
+              {completing ? (
+                <p role="status">Registrando conclusão…</p>
+              ) : (
+                <button className="learning-button" type="button" disabled={!canContinue} onClick={onVideoEnded}>
+                  Salvar conclusão
+                </button>
+              )}
+              {completionError && <p className="learning-error" role="alert">{completionError}</p>}
+            </div>
           )}
         </div>
       )}

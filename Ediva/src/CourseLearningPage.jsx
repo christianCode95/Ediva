@@ -99,7 +99,7 @@ export default function CourseLearningPage({ course }) {
     setStudySelection(selection)
   }
 
-  async function continueModule(moduleNumber, method) {
+  async function continueModule(moduleNumber, method, { advance = true } = {}) {
     if (completionInFlight.current) return
     const selectionAtStart = selectionVersion.current
     const alreadyCompleted = completedModules.includes(moduleNumber)
@@ -147,7 +147,7 @@ export default function CourseLearningPage({ course }) {
     }
 
     // Preserve a study choice the student made while progress was saving.
-    if (selectionVersion.current !== selectionAtStart) return
+    if (!advance || selectionVersion.current !== selectionAtStart) return
     const nextModule = nextStudyModule(modules, moduleNumber, updatedModules, alreadyCompleted)
     if (nextModule) {
       const nextMethod = nextModule.videoUrl && (method === 'video' || !nextModule.url) ? 'video' : 'pdf'
@@ -247,7 +247,7 @@ export default function CourseLearningPage({ course }) {
   return (
     <CourseStudyLayout
       course={course}
-      intro="Escolha por onde começar e estude no seu ritmo. O vídeo salva seu progresso ao terminar. No leitor de PDF, use o botão para avançar."
+      intro="Escolha PDF ou videoaula e estude no seu ritmo. Ao terminar o vídeo, use o botão que aparece para avançar. No PDF, esse botão fica dentro do leitor."
     >
         <section className="learning-progress" aria-labelledby="progress-heading">
           <div className="learning-progress-heading">
@@ -314,9 +314,7 @@ export default function CourseLearningPage({ course }) {
                     studySelection={studySelection}
                     onSelectStudy={selectStudy}
                     onContinue={(method) => continueModule(module.number, method)}
-                    onVideoEnded={() => {
-                      if (!isCompleted) void continueModule(module.number, 'video')
-                    }}
+                    onVideoEnded={() => continueModule(module.number, 'video', { advance: false })}
                     continueLabel={nextModule ? 'Próximo módulo' : finalLabel}
                   />
                 </CourseModuleCard>
