@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 
+const PdfLessonReader = lazy(() => import('./PdfLessonReader.jsx'))
 const playbackRates = [0.75, 1, 1.25, 1.5, 2]
 const playbackRateFormat = new Intl.NumberFormat('pt-BR')
 
@@ -10,21 +11,35 @@ export default function ModuleStudyMaterials({
   completing,
   completionDisabled,
   completionError,
-  onComplete,
-  onPdfOpen,
-  allowDownload = false,
+  studySelection,
+  onSelectStudy,
+  onContinue,
+  onVideoEnded,
+  continueLabel = 'Próximo módulo',
 }) {
-  const [method, setMethod] = useState(() => module.url ? 'pdf' : 'video')
   const [videoFailed, setVideoFailed] = useState(false)
   const [playbackRate, setPlaybackRate] = useState(1)
   const videoRef = useRef(null)
+  const pdfOpener = useRef(null)
   const panelId = 'study-' + courseId + '-' + module.number
   const moduleLabel = String(module.number).padStart(2, '0')
-  const canComplete = !isCompleted && !completing && !completionDisabled
+  const selected = studySelection?.moduleNumber === module.number
+  const method = selected ? studySelection.method : module.url ? 'pdf' : 'video'
+  const readingPdf = selected && method === 'pdf' && Boolean(module.url)
+  const canContinue = !completing && !completionDisabled
 
-  function selectMethod(nextMethod) {
-    if (nextMethod !== 'video') videoRef.current?.pause()
-    setMethod(nextMethod)
+  useEffect(() => {
+    if (!selected || method !== 'video') videoRef.current?.pause()
+  }, [selected, method])
+
+  function selectMaterial(nextMethod) {
+    onSelectStudy({ moduleNumber: module.number, method: nextMethod })
+  }
+
+  function closeReader() {
+    onSelectStudy(null)
+    // The opener stays in the DOM while the reader is open.
+    pdfOpener.current?.focus()
   }
 
   function changePlaybackRate(event) {
@@ -33,6 +48,22 @@ export default function ModuleStudyMaterials({
     videoRef.current.playbackRate = rate
     setPlaybackRate(rate)
   }
+
+  const continuation = onContinue && (
+    <div className="learning-study-completion">
+      <button
+        className="learning-button"
+        aria-disabled={!canContinue}
+        onClick={() => {
+          if (canContinue) onContinue(method)
+        }}
+        type="button"
+      >
+        {completing ? 'Salvando…' : continueLabel}
+      </button>
+      {completionError && <p className="learning-error" role="alert">{completionError}</p>}
+    </div>
+  )
 
   return (
     <div className="learning-study-materials">
@@ -51,7 +82,7 @@ export default function ModuleStudyMaterials({
                 name={panelId + '-method'}
                 value="pdf"
                 checked={method === 'pdf'}
-                onChange={() => selectMethod('pdf')}
+                onChange={() => selectMaterial('pdf')}
                 aria-controls={panelId + '-pdf'}
               />
               PDF
@@ -62,7 +93,7 @@ export default function ModuleStudyMaterials({
                 name={panelId + '-method'}
                 value="video"
                 checked={method === 'video'}
-                onChange={() => selectMethod('video')}
+                onChange={() => selectMaterial('video')}
                 aria-controls={panelId + '-video'}
               />
               Videoaula
@@ -73,28 +104,28 @@ export default function ModuleStudyMaterials({
 
       {module.url && (
         <div className="learning-study-panel" id={panelId + '-pdf'} hidden={method !== 'pdf'}>
-          <div className="learning-material-links">
-            <a
-              className="learning-text-link"
-              href={module.url}
-              onClick={onPdfOpen ? () => onPdfOpen(module.number) : undefined}
-              rel="noopener noreferrer"
-              target="_blank"
-              aria-label={
-                (isCompleted ? 'Revisar o PDF do módulo ' : 'Abrir o PDF do módulo ')
-                + moduleLabel + ': ' + module.title + ' (abre em nova aba)'
-              }
-            >
-              {isCompleted ? 'Revisar material PDF' : 'Abrir material PDF'}
-              <span className="learning-new-tab">(nova aba)</span>
-            </a>
-            {allowDownload && (
-              <a
-                className="learning-text-link"
-                href={module.url}
-                download
-                aria-label={'Baixar PDF do módulo ' + moduleLabel + ': ' + module.title}
-              >Baixar PDF</a>
+          <button
+            type="button"
+            className="learning-reader-toggle"
+            ref={pdfOpener}
+            aria-expanded={readingPdf}
+            aria-controls={panelId + '-reader'}
+            onClick={readingPdf ? closeReader : () => selectMaterial('pdf')}
+          >
+            {readingPdf ? 'Fechar PDF' : isCompleted ? 'Revisar PDF' : 'Abrir PDF'}
+          </button>
+          <div id={panelId + '-reader'}>
+            {readingPdf && (
+              <Suspense fallback={<p role="status">Abrindo leitor de PDF…</p>}>
+                <PdfLessonReader
+                  key={studySelection.page ?? 1}
+                  url={module.url}
+                  title={'PDF do módulo ' + moduleLabel + ' — ' + module.title}
+                  initialPage={studySelection.page}
+                >
+                  {continuation}
+                </PdfLessonReader>
+              </Suspense>
             )}
           </div>
         </div>
@@ -111,6 +142,17 @@ export default function ModuleStudyMaterials({
             aria-label={'Videoaula do módulo ' + moduleLabel + ' — ' + module.title}
             controls
             muted={false}
+            onPlay={() => {
+              if (!selected) selectMaterial('video')
+            }}
+            onEnded={(event) => {
+              if (selected && method === 'video' && event.currentTarget.ended && !isCompleted && canContinue) {
+                if (document.fullscreenElement === event.currentTarget) {
+                  document.exitFullscreen().catch(() => {})
+                }
+                onVideoEnded?.()
+              }
+            }}
             onRateChange={(event) => setPlaybackRate(event.currentTarget.playbackRate)}
             onError={() => setVideoFailed(true)}
             playsInline
@@ -144,22 +186,7 @@ export default function ModuleStudyMaterials({
         </div>
       )}
 
-      {onComplete && (
-        <div className="learning-study-completion">
-          <button
-            className={'learning-button' + (isCompleted ? ' is-completed' : '')}
-            aria-disabled={!canComplete}
-            tabIndex={isCompleted ? -1 : undefined}
-            onClick={() => {
-              if (canComplete) onComplete(module.number)
-            }}
-            type="button"
-          >
-            {isCompleted ? 'Concluído' : completing ? 'Salvando…' : 'Marcar como concluído'}
-          </button>
-          {completionError && <p className="learning-error" role="alert">{completionError}</p>}
-        </div>
-      )}
+      {!readingPdf && continuation}
     </div>
   )
 }

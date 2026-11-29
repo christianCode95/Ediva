@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import CourseModuleCard from './CourseModuleCard.jsx'
 import CourseStudyLayout from './CourseStudyLayout.jsx'
 import ModuleStudyMaterials from './ModuleStudyMaterials.jsx'
@@ -7,6 +7,12 @@ import './CourseLearningPage.css'
 
 function formatDate(timestamp) {
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' }).format(new Date(timestamp))
+}
+
+function nextStudyModule(modules, moduleNumber, completedModules, alreadyCompleted) {
+  const unfinished = modules.filter(({ number }) => number !== moduleNumber && !completedModules.includes(number))
+  const candidates = alreadyCompleted ? modules : unfinished
+  return candidates.find(({ number }) => number > moduleNumber) ?? unfinished[0]
 }
 
 export default function CourseLearningPage({ course }) {
@@ -20,7 +26,10 @@ export default function CourseLearningPage({ course }) {
   const [answers, setAnswers] = useState([])
   const [submitting, setSubmitting] = useState(false)
   const [completingModule, setCompletingModule] = useState(null)
+  const [studySelection, setStudySelection] = useState(null)
   const [result, setResult] = useState(null)
+  const completionInFlight = useRef(false)
+  const selectionVersion = useRef(0)
 
   useEffect(() => {
     let active = true
@@ -85,42 +94,70 @@ export default function CourseLearningPage({ course }) {
     }, [])
   }, [data])
 
-  async function completeModule(moduleNumber) {
-    if (completingModule !== null || completedModules.includes(moduleNumber)) return
-    setCompletingModule(moduleNumber)
-    setCompletionError(null)
-    setCompletionMessage('')
-    try {
-      const response = await fetch('/api/courses/' + course.id + '/modules/' + moduleNumber + '/complete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      })
-      const responseData = await response.json()
-      if (!response.ok) {
-        throw new Error(responseData.error || 'Não foi possível registrar a conclusão do módulo.')
-      }
+  function selectStudy(selection) {
+    selectionVersion.current += 1
+    setStudySelection(selection)
+  }
 
-      setData((current) => ({
-        ...current,
-        progress: {
-          ...current.progress,
-          completedModules: responseData.completedModules,
-          modulesCompletedAt: responseData.modulesCompletedAt,
-        },
-      }))
-      const message = 'Módulo ' + String(moduleNumber).padStart(2, '0') + ' concluído.'
-      setCompletionMessage(responseData.modulesCompletedAt && hasAssessment
-        ? message + ' O questionário final está disponível.'
-        : message)
-    } catch (requestError) {
-      setCompletionError({
-        moduleNumber,
-        message: requestError.message || 'Não foi possível salvar. Tente novamente.',
-      })
-    } finally {
-      setCompletingModule(null)
+  async function continueModule(moduleNumber, method) {
+    if (completionInFlight.current) return
+    const selectionAtStart = selectionVersion.current
+    const alreadyCompleted = completedModules.includes(moduleNumber)
+    let updatedModules = completedModules
+
+    if (!alreadyCompleted) {
+      completionInFlight.current = true
+      setCompletingModule(moduleNumber)
+      setCompletionError(null)
+      setCompletionMessage('')
+      try {
+        const response = await fetch('/api/courses/' + course.id + '/modules/' + moduleNumber + '/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        })
+        const responseData = await response.json()
+        if (!response.ok) {
+          throw new Error(responseData.error || 'Não foi possível registrar a conclusão do módulo.')
+        }
+
+        updatedModules = responseData.completedModules
+        setData((current) => ({
+          ...current,
+          progress: {
+            ...current.progress,
+            completedModules: responseData.completedModules,
+            modulesCompletedAt: responseData.modulesCompletedAt,
+          },
+        }))
+        const message = 'Módulo ' + String(moduleNumber).padStart(2, '0') + ' concluído.'
+        setCompletionMessage(responseData.modulesCompletedAt && hasAssessment
+          ? message + ' O questionário final está disponível.'
+          : message)
+      } catch (requestError) {
+        setCompletionError({
+          moduleNumber,
+          message: requestError.message || 'Não foi possível salvar. Tente novamente.',
+        })
+        return
+      } finally {
+        completionInFlight.current = false
+        setCompletingModule(null)
+      }
     }
+
+    // Preserve a study choice the student made while progress was saving.
+    if (selectionVersion.current !== selectionAtStart) return
+    const nextModule = nextStudyModule(modules, moduleNumber, updatedModules, alreadyCompleted)
+    if (nextModule) {
+      const nextMethod = nextModule.videoUrl && (method === 'video' || !nextModule.url) ? 'video' : 'pdf'
+      selectStudy({ moduleNumber: nextModule.number, method: nextMethod })
+      setFocusTarget('module-heading-' + nextModule.number)
+      return
+    }
+
+    selectStudy(null)
+    setFocusTarget(finalHeading)
   }
 
   async function submitAssessment(event) {
@@ -199,12 +236,18 @@ export default function CourseLearningPage({ course }) {
     ? moduleGroups.filter((group) => failedGroups.includes(group.number))
     : moduleGroups
   const certificateAvailable = hasAssessment && Boolean(assessment?.completedAt && assessment?.certificateId)
+  const finalHeading = certificateAvailable
+    ? 'certificate-heading'
+    : hasAssessment ? 'assessment-heading' : 'modules-completion-heading'
+  const finalLabel = certificateAvailable
+    ? 'Ver certificado'
+    : hasAssessment ? 'Ir para o questionário final' : 'Concluir os módulos'
   const progressPercent = modules.length ? Math.round((completedModules.length / modules.length) * 100) : 0
 
   return (
     <CourseStudyLayout
       course={course}
-      intro="Escolha por onde começar e estude no seu ritmo. Marque os módulos como concluídos para salvar seu progresso."
+      intro="Escolha por onde começar e estude no seu ritmo. O vídeo salva seu progresso ao terminar. No leitor de PDF, use o botão para avançar."
     >
         <section className="learning-progress" aria-labelledby="progress-heading">
           <div className="learning-progress-heading">
@@ -228,7 +271,7 @@ export default function CourseLearningPage({ course }) {
                 {certificateAvailable ? 'Ver certificado' : 'Ir para o questionário final'}
               </a>
             ) : (
-              <p className="learning-section-help learning-assessment-link">Marque todos os módulos como concluídos para abrir o questionário final.</p>
+              <p className="learning-section-help learning-assessment-link">Conclua todos os módulos para abrir o questionário final.</p>
             )
           )}
         </section>
@@ -252,12 +295,14 @@ export default function CourseLearningPage({ course }) {
           <ol aria-label="Módulos">
             {modules.map((module) => {
               const isCompleted = completedModules.includes(module.number)
+              const nextModule = nextStudyModule(modules, module.number, completedModules, isCompleted)
 
               return (
                 <CourseModuleCard
                   key={module.number}
                   module={module}
                   isCompleted={isCompleted}
+                  status={isCompleted ? 'Módulo concluído' : undefined}
                 >
                   <ModuleStudyMaterials
                     courseId={course.id}
@@ -266,8 +311,13 @@ export default function CourseLearningPage({ course }) {
                     completing={completingModule === module.number}
                     completionDisabled={completingModule !== null}
                     completionError={completionError?.moduleNumber === module.number ? completionError.message : undefined}
-                    onComplete={completeModule}
-                    allowDownload={course.allowPdfDownload ?? !hasAssessment}
+                    studySelection={studySelection}
+                    onSelectStudy={selectStudy}
+                    onContinue={(method) => continueModule(module.number, method)}
+                    onVideoEnded={() => {
+                      if (!isCompleted) void continueModule(module.number, 'video')
+                    }}
+                    continueLabel={nextModule ? 'Próximo módulo' : finalLabel}
                   />
                 </CourseModuleCard>
               )
@@ -307,13 +357,23 @@ export default function CourseLearningPage({ course }) {
                       <ul>
                         {reviewSources[group.number]?.map(({ label, url, moduleNumber, page }) => {
                           const pdf = modules.find((module) => module.number === moduleNumber)?.url
-                          const href = pdf ? pdf + '#page=' + page : url
-                          if (!href) return null
+                          if (!pdf && !url) return null
                           return (
                             <li key={label}>
-                              <a href={href} target="_blank" rel="noopener noreferrer">
-                                {label} <span className="learning-new-tab">(nova aba)</span>
-                              </a>
+                              {pdf ? (
+                                <a
+                                  href={'#module-heading-' + moduleNumber}
+                                  onClick={(event) => {
+                                    event.preventDefault()
+                                    selectStudy({ moduleNumber, method: 'pdf', page })
+                                    setFocusTarget('module-heading-' + moduleNumber)
+                                  }}
+                                >{label}</a>
+                              ) : (
+                                <a href={url} target="_blank" rel="noopener noreferrer">
+                                  {label} <span className="learning-new-tab">(nova aba)</span>
+                                </a>
+                              )}
                             </li>
                           )
                         })}

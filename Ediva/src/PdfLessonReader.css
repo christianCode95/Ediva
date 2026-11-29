@@ -1,0 +1,75 @@
+.pdf-lesson-reader {
+  min-width: 0;
+  border: 1px solid #d8cce9;
+  border-radius: .8rem;
+  background: #fff;
+}
+
+.pdf-lesson-toolbar,
+.pdf-lesson-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  padding: .75rem;
+}
+
+.pdf-lesson-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.pdf-lesson-toolbar :is(button, select),
+.pdf-lesson-status button {
+  min-height: 2.75rem;
+  padding: .4rem .65rem;
+  border: 1px solid #a991c8;
+  border-radius: .5rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: .9rem;
+}
+
+.pdf-lesson-toolbar button:disabled {
+  opacity: .6;
+}
+
+.pdf-lesson-toolbar button:not(:disabled),
+.pdf-lesson-status button,
+.pdf-lesson-transcript summary {
+  cursor: pointer;
+}
+
+.pdf-lesson-status,
+.pdf-lesson-transcript {
+  padding: .75rem;
+}
+
+.pdf-lesson-scroll {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  max-height: 70vh;
+  background: #f4f1f8;
+}
+
+.pdf-lesson-scroll canvas:not([hidden]) {
+  display: block;
+  margin-inline: auto;
+}
+
+.pdf-lesson-scroll:focus-visible {
+  outline: 2px solid #6537a1;
+  outline-offset: -2px;
+}
+
+.pdf-lesson-transcript p {
+  margin: .6rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.pdf-lesson-footer {
+  border-top: 1px solid #e9e0f1;
+}

@@ -4,7 +4,7 @@ import CourseModuleCard from './CourseModuleCard.jsx'
 import ModuleStudyMaterials from './ModuleStudyMaterials.jsx'
 
 export default function CourseMaterialsPage({ course }) {
-  const [learningMessage, setLearningMessage] = useState('')
+  const [studySelection, setStudySelection] = useState(null)
   const hasVideos = course.modules.some((module) => module.videoUrl)
 
   return (
@@ -12,7 +12,7 @@ export default function CourseMaterialsPage({ course }) {
       course={course}
       intro={hasVideos
         ? 'Estude pelo PDF ou pela videoaula disponível em cada módulo, no seu ritmo. Você pode escolher o formato que preferir e voltar aos conteúdos para revisar quando quiser.'
-        : 'Estude os módulos em ordem pelo PDF, no seu ritmo. Abra o material em uma nova aba ou baixe para estudar quando preferir. Você pode voltar aos conteúdos para revisar quando quiser.'}
+        : 'Estude pelo leitor de PDF e volte aos conteúdos para revisar quando quiser.'}
     >
       <section className="learning-progress" aria-labelledby="course-materials-heading">
         <div className="learning-progress-heading">
@@ -21,8 +21,6 @@ export default function CourseMaterialsPage({ course }) {
         </div>
         <p className="learning-section-help">Todos os módulos estão disponíveis para estudar e revisar.</p>
       </section>
-
-      {learningMessage && <p className="learning-reminder" role="status">{learningMessage}</p>}
 
       <section className="learning-modules" aria-labelledby="learning-modules-heading">
         <h2 id="learning-modules-heading">Módulos do curso</h2>
@@ -33,11 +31,8 @@ export default function CourseMaterialsPage({ course }) {
               <ModuleStudyMaterials
                 courseId={course.id}
                 module={module}
-                allowDownload
-                onPdfOpen={(moduleNumber) => setLearningMessage(
-                  'O material do módulo ' + String(moduleNumber).padStart(2, '0')
-                  + ' foi aberto em outra aba. Quando terminar, volte a esta página.',
-                )}
+                studySelection={studySelection}
+                onSelectStudy={setStudySelection}
               />
             </CourseModuleCard>
           ))}

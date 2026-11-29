@@ -645,20 +645,15 @@ function App() {
                   <h3>Materiais do curso</h3>
                   <ol className="course-module-list">
                     {modal.course.modules.map((module) => (
-                      <li key={module.url}>
+                      <li key={module.number}>
                         <span className="course-module-title">
                           <small>Módulo {String(module.number).padStart(2, '0')}</small>
                           <strong>{module.title}</strong>
-                        </span>
-                        <span className="course-module-actions">
-                          <a href={module.url} target="_blank" rel="noreferrer">Abrir PDF</a>
-                          <a href={module.url} download>Baixar</a>
                         </span>
                       </li>
                     ))}
                   </ol>
                 </div>
-                <p className="modal-note">Os PDFs estão organizados por curso e módulo. Você pode abrir ou baixar cada material.</p>
                 {modal.course.id && (
                   <a
                     className="button button-primary modal-action"

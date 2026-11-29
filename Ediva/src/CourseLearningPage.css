@@ -320,14 +320,6 @@
   opacity: 0.65;
 }
 
-.learning-study-completion .learning-button.is-completed {
-  padding-inline: 4px;
-  border-color: transparent;
-  color: #155b31;
-  background: transparent;
-  opacity: 1;
-}
-
 .learning-module.is-completed {
   border-color: #c9ead8;
   background: #fbfffc;
@@ -381,11 +373,20 @@
   gap: 12px;
 }
 
-.learning-material-links {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 20px;
+.learning-reader-toggle {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid #c9bbde;
+  border-radius: 10px;
+  color: #4f1b99;
+  background: #fff;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.learning-reader-toggle:hover {
+  background: #f4edff;
 }
 
 .learning-button {

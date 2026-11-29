@@ -67,7 +67,6 @@ export const courseCatalog = [
   {
     "id": "primeiro-emprego",
     "hasAssessment": true,
-    "allowPdfDownload": true,
     "title": "Primeiro Emprego",
     "description": "Prepare seu currículo, entrevistas e próximos passos profissionais.",
     "image": "/primeiro-emprego.png",
