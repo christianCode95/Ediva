@@ -304,15 +304,17 @@
 }
 
 .learning-study-completion {
-  margin-top: 12px;
+  margin-top: 16px;
+}
+
+.learning-module-video .learning-study-completion {
+  padding-top: 16px;
+  border-top: 1px solid #e9e1f6;
 }
 
 .learning-study-completion .learning-button {
   max-width: 100%;
-  padding: 8px 12px;
-  border: 1px solid #c9bbde;
-  color: #4f1b99;
-  background: #fff;
+  padding: 10px 16px;
 }
 
 .learning-study-completion .learning-button[aria-disabled="true"] {

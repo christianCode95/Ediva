@@ -197,10 +197,11 @@ export default function ModuleStudyMaterials({
               {completionError && <p className="learning-error" role="alert">{completionError}</p>}
             </div>
           )}
+          {method === 'video' && continuation}
         </div>
       )}
 
-      {!readingPdf && continuation}
+      {method === 'pdf' && !readingPdf && continuation}
     </div>
   )
 }
