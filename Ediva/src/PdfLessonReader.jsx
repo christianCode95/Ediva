@@ -16,8 +16,8 @@ export default function PdfLessonReader({ url, title, initialPage = 1, children 
   const [rendered, setRendered] = useState(null)
   const scrollRef = useRef(null)
   const canvasRef = useRef(null)
-  const pagePickerRef = useRef(null)
-  const focusPagePicker = useRef(false)
+  const pageStatusRef = useRef(null)
+  const focusPageStatus = useRef(false)
 
   const load = loaded?.url === url && loaded.attempt === attempt ? loaded : null
   const pdf = load?.document
@@ -92,14 +92,14 @@ export default function PdfLessonReader({ url, title, initialPage = 1, children 
   const hasPageNavigation = pdf?.numPages > 1
 
   useEffect(() => {
-    if (!focusPagePicker.current) return
-    focusPagePicker.current = false
-    pagePickerRef.current?.focus({ preventScroll: true })
-    pagePickerRef.current?.scrollIntoView({ behavior: 'instant', block: 'start' })
+    if (!focusPageStatus.current) return
+    focusPageStatus.current = false
+    pageStatusRef.current?.focus({ preventScroll: true })
+    pageStatusRef.current?.scrollIntoView({ behavior: 'instant', block: 'start' })
   }, [pageNumber])
 
   function selectPage(number, { fromFooter = false } = {}) {
-    focusPagePicker.current = fromFooter
+    focusPageStatus.current = fromFooter
     scrollRef.current.scrollLeft = 0
     setSelection({ initialPage, number })
   }
@@ -108,21 +108,30 @@ export default function PdfLessonReader({ url, title, initialPage = 1, children 
     <section className="pdf-lesson-reader" aria-label={'Leitor de PDF — ' + title}>
       {pdf && (
         <div className="pdf-lesson-toolbar">
-          <label>
-            Página
-            <select value={pageNumber} onChange={(event) => selectPage(Number(event.target.value))} ref={pagePickerRef}>
-              {Array.from({ length: pdf.numPages }, (_, index) => (
-                <option key={index + 1} value={index + 1}>{index + 1}</option>
-              ))}
-            </select>
-          </label>
-          <span role="status"><span className="sr-only">Página {pageNumber} </span>de {pdf.numPages}</span>
-          <label>
-            Zoom
-            <select value={zoom} onChange={(event) => setZoom(Number(event.target.value))}>
-              {zoomLevels.map((level) => <option key={level} value={level}>{level}%</option>)}
-            </select>
-          </label>
+          <p className="pdf-lesson-page-status" ref={pageStatusRef} role="status" tabIndex={-1}>
+            Página {pageNumber} de {pdf.numPages}
+          </p>
+          <details className="pdf-lesson-options">
+            <summary>Opções<span className="sr-only"> de leitura</span></summary>
+            <div className="pdf-lesson-options-fields">
+              {hasPageNavigation && (
+                <label>
+                  Ir para a página
+                  <select value={pageNumber} onChange={(event) => selectPage(Number(event.target.value))}>
+                    {Array.from({ length: pdf.numPages }, (_, index) => (
+                      <option key={index + 1} value={index + 1}>{index + 1}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                Tamanho da página
+                <select value={zoom} onChange={(event) => setZoom(Number(event.target.value))}>
+                  {zoomLevels.map((level) => <option key={level} value={level}>{level}%</option>)}
+                </select>
+              </label>
+            </div>
+          </details>
         </div>
       )}
 
@@ -145,7 +154,7 @@ export default function PdfLessonReader({ url, title, initialPage = 1, children 
       </div>
       {page && !failed && (
         <details key={pageNumber} className="pdf-lesson-transcript">
-          <summary>Texto da página {pageNumber}</summary>
+          <summary>Ler como texto</summary>
           <p>{page.text || 'Esta página não oferece texto selecionável.'}</p>
         </details>
       )}
@@ -153,16 +162,18 @@ export default function PdfLessonReader({ url, title, initialPage = 1, children 
         <div className="pdf-lesson-footer">
           {hasPageNavigation && (
             <nav className="pdf-lesson-page-nav" aria-label="Páginas do PDF">
-              <button
-                type="button"
-                onClick={() => selectPage(pageNumber - 1, { fromFooter: true })}
-                disabled={pageNumber === 1}
-              >
-                Página anterior
-              </button>
+              {pageNumber > 1 && (
+                <button
+                  type="button"
+                  aria-label="Página anterior"
+                  onClick={() => selectPage(pageNumber - 1, { fromFooter: true })}
+                >
+                  Anterior
+                </button>
+              )}
               {!lastPage && (
-                <button type="button" onClick={() => selectPage(pageNumber + 1, { fromFooter: true })}>
-                  Página seguinte
+                <button className="pdf-lesson-next" type="button" onClick={() => selectPage(pageNumber + 1, { fromFooter: true })}>
+                  Próxima página
                 </button>
               )}
             </nav>
