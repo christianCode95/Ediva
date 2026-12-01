@@ -25,6 +25,7 @@ const routes = [
   'estudar/atendimento-ao-cliente',
   'estudar/marketing-digital',
   'estudar/cultura-brasileira',
+  'estudar/empreendedorismo-e-mei',
 ]
 
 for (const route of routes) {

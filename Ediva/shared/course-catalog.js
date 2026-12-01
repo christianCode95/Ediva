@@ -233,6 +233,27 @@ export const courseCatalog = [
     ]
   },
   {
+    "id": "empreendedorismo-e-mei",
+    "hasAssessment": true,
+    "title": "Empreendedorismo e MEI",
+    "description": "Da ideia à gestão do negócio, com orientações para se formalizar como MEI.",
+    "image": "/empreendedorismo-e-mei.png",
+    "category": "empreendedorismo mei microempreendedor negócios vendas",
+    "folder": "EMPREENDEDORISMO E MEI",
+    "moduleTitles": [
+      "Empreendedorismo e perfil empreendedor",
+      "Da ideia ao modelo de negócio",
+      "MEI: o que é e como se formalizar",
+      "Obrigações e direitos do MEI",
+      "Custos e formação de preço",
+      "Finanças do negócio: caixa e controles",
+      "Vendas, negociação e atendimento",
+      "Marketing para pequenos negócios",
+      "Meios de pagamento, bancos e crédito",
+      "Planejamento, crescimento e próximos passos"
+    ]
+  },
+  {
     "title": "Informática Básica",
     "description": "Para o dia a dia e o mercado de trabalho.",
     "image": "/informatica-basica.jpeg",
