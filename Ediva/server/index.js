@@ -11,6 +11,7 @@ import { isIP } from 'node:net'
 import { courseQuizzes } from './course-quizzes.js'
 import { loadCourseAnswerKeys } from './course-answer-keys.js'
 import { learningCourses } from './course-catalog.js'
+import { hasReadAllPages, isVideoComplete } from '../shared/study-evidence.js'
 
 const serverDirectory = dirname(fileURLToPath(import.meta.url))
 const appDirectory = resolve(serverDirectory, '..')
@@ -155,6 +156,27 @@ function moduleProgress(course, progressRows) {
     modulesCompletedAt: allModulesCompleted ? Math.max(...relevantRows.map((row) => row.completed_at)) : null,
   }
 }
+
+const finishCourseModule = database.transaction((userId, courseId, course, module, evidence) => {
+  const progress = moduleProgress(course, listCourseModuleProgress.all(userId, courseId))
+  if (progress.completedModules.includes(module.number)) return { status: 200, body: progress }
+  const currentModule = course.modules.find(({ number }) => !progress.completedModules.includes(number))
+  if (currentModule?.number !== module.number) {
+    return { status: 409, body: { error: 'Conclua o módulo anterior para liberar este módulo.' } }
+  }
+  const requirements = module.studyRequirements
+  if (!requirements) {
+    return { status: 503, body: { error: 'Os materiais deste módulo estão temporariamente indisponíveis.' } }
+  }
+  if (!hasReadAllPages(evidence?.pdfPages, requirements.pdfPages)) {
+    return { status: 409, body: { error: 'Passe por todas as páginas do PDF para concluir o módulo.' } }
+  }
+  if (requirements.videoDuration !== null && !isVideoComplete(evidence?.videoRanges, requirements.videoDuration)) {
+    return { status: 409, body: { error: 'Assista à videoaula inteira para concluir o módulo.' } }
+  }
+  completeCourseModule.run(userId, courseId, module.number, Date.now())
+  return { status: 200, body: moduleProgress(course, listCourseModuleProgress.all(userId, courseId)) }
+})
 
 const findSessionUser = database.prepare(`
   SELECT users.id, users.name, users.email, users.created_at
@@ -547,14 +569,15 @@ const server = createServer(async (request, response) => {
 
       if (moduleNumberText) {
         const moduleNumber = Number(moduleNumberText)
-        if (!course.modules.some((module) => module.number === moduleNumber)) {
+        const module = course.modules.find(({ number }) => number === moduleNumber)
+        if (!module) {
           sendJson(response, 400, { error: 'Módulo inválido.' })
           return
         }
 
-        await readJson(request)
-        completeCourseModule.run(user.id, courseId, moduleNumber, Date.now())
-        sendJson(response, 200, moduleProgress(course, listCourseModuleProgress.all(user.id, courseId)))
+        const evidence = await readJson(request)
+        const completion = finishCourseModule.immediate(user.id, courseId, course, module, evidence)
+        sendJson(response, completion.status, completion.body)
         return
       }
 

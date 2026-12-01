@@ -14,6 +14,10 @@
   padding: .75rem;
 }
 
+.pdf-lesson-read-marker {
+  height: 1px;
+}
+
 .pdf-lesson-toolbar {
   justify-content: space-between;
   background: #faf7ff;

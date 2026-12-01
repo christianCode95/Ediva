@@ -30,17 +30,19 @@ O site fica disponível em `http://localhost:5173`. Cadastros aceitam e-mails fi
 
 ## Acompanhamento dos cursos
 
-Depois de entrar na conta, escolha um curso com materiais na área do aluno ou no catálogo. Todos os módulos ficam disponíveis em qualquer ordem. Abra o PDF ou assista à videoaula no ritmo que preferir.
+Depois de entrar na conta, escolha um curso com materiais na área do aluno ou no catálogo. O estudo começa no primeiro módulo pendente. Os módulos seguintes são liberados em sequência, e os concluídos ficam disponíveis para revisão.
 
-Quando o vídeo termina, a página registra a conclusão e exibe o botão “Próximo módulo”. No PDF, o botão fica abaixo da última página e registra a conclusão ao avançar. O progresso fica salvo na conta e os materiais continuam disponíveis para revisão.
+Passe por todas as páginas do PDF e assista à videoaula inteira para liberar o botão “Próximo módulo”. Se houver apenas PDF, todas as páginas bastam. Ao clicar, a página salva a conclusão na conta e abre o próximo módulo.
 
-Nos cursos com avaliação, o questionário final é liberado após a conclusão de todos os módulos. Administração usa 90 questões, Marketing Digital e Atendimento ao Cliente usam 50 cada, RH e Auxiliar Financeiro usam 30 cada, Inteligência Artificial e Política e Cidadania usam 25 cada, e Aprender a Aprender, Psicologia no Trabalho e Primeiro Emprego usam 15 cada. Os gabaritos ficam apenas no servidor. É necessário acertar todas para concluir o curso e liberar o certificado, que pode ser salvo em PDF pela opção de impressão do navegador. Quando houver erros, a página indica o conteúdo para revisão.
+Nos cursos com avaliação, o questionário final é liberado após a conclusão de todos os módulos. Administração usa 90 questões, Marketing Digital e Atendimento ao Cliente usam 50 cada, RH e Auxiliar Financeiro usam 30 cada, Inteligência Artificial, Política e Cidadania e Cultura Brasileira usam 25 cada, e Aprender a Aprender, Psicologia no Trabalho e Primeiro Emprego usam 15 cada. Os gabaritos ficam apenas no servidor. É necessário acertar todas para concluir o curso e liberar o certificado, que pode ser salvo em PDF pela opção de impressão do navegador. Quando houver erros, a página indica o conteúdo para revisão.
 
 Auxiliar Financeiro está disponível em `/estudar/auxiliar-financeiro`, pelo catálogo e pela área do aluno, com dez módulos em PDF, dez videoaulas, progresso salvo, questionário final e certificado. Inteligência Artificial, Aprender a Aprender, Psicologia no Trabalho, Política e Cidadania e Primeiro Emprego também têm avaliação final e certificado após os seus cinco módulos.
 
 Em Política e Cidadania, as 25 questões seguem os cinco temas do questionário fornecido. As indicações de revisão usam os temas da avaliação, com links para as páginas pertinentes das apostilas e leituras complementares de órgãos oficiais.
 
-Atendimento ao Cliente está disponível em `/estudar/atendimento-ao-cliente`, com dez PDFs e dez videoaulas, escolha do formato de estudo em cada módulo e progresso salvo. Os arquivos seguem os nomes `Modulo_01.pdf` a `Modulo_10.pdf` e `VIDEOS/1.mp4` a `VIDEOS/10.mp4`. Ao registrar os dez módulos, a página libera o questionário final com cinco questões por módulo.
+Atendimento ao Cliente está disponível em `/estudar/atendimento-ao-cliente`, com dez PDFs e dez videoaulas. Os arquivos seguem os nomes `Modulo_01.pdf` a `Modulo_10.pdf` e `VIDEOS/1.mp4` a `VIDEOS/10.mp4`. Ao registrar os dez módulos, a página libera o questionário final com cinco questões por módulo.
+
+Cultura Brasileira está disponível em `/estudar/cultura-brasileira`, com cinco PDFs, cinco videoaulas e uma avaliação final de 25 questões.
 
 Marketing Digital está em `/estudar/marketing-digital` e usa `src/Cursos/MARKETING`. A avaliação tem cinco questões por módulo. O módulo 5 pode ser concluído pelo PDF enquanto aguarda sua videoaula. Duas cópias do vídeo do módulo 10 foram recebidas e apenas uma foi vinculada ao curso. Quando o vídeo correto chegar, adicione `VIDEOS/5.mp4` e retire o número 5 de `videoPendingModules` em `shared/course-catalog.js`.
 
@@ -52,11 +54,13 @@ O catálogo compartilhado em `shared/course-catalog.js` reúne os nomes, imagens
 
 Os arquivos `src/Cursos/<curso>/VIDEOS/1.mp4` a `10.mp4` são associados ao número do módulo dentro do mesmo curso. Um vídeo ausente não gera player nem link inválido, e o PDF continua disponível.
 
+Ao adicionar ou atualizar materiais, execute `node scripts/update-study-requirements.mjs` na pasta `Ediva` para atualizar a quantidade de páginas e a duração das videoaulas usadas na verificação.
+
 ### Gabaritos privados
 
 Os arquivos de questionários do repositório contêm apenas os enunciados e as alternativas. Os gabaritos reais são configuração privada do servidor e não devem ser enviados ao GitHub, incluídos nos testes ou colocados em `public`/`dist`.
 
-Na instalação local existente, os gabaritos ficam em `data/course-answer-keys.json`, dentro da pasta ignorada pelo Git. Para outro ambiente, configure `EDIVA_COURSE_ANSWER_KEYS_PATH` com o caminho de um arquivo privado ou `EDIVA_COURSE_ANSWER_KEYS_JSON` com seu conteúdo em uma variável secreta. A variável JSON, quando definida, tem prioridade sobre o arquivo. O conteúdo é um objeto com os identificadores `adm`, `rh`, `auxiliar-financeiro`, `inteligencia-artificial`, `aprender-a-aprender`, `psicologia-no-trabalho`, `marketing-digital`, `atendimento-ao-cliente`, `politica` e `primeiro-emprego`. Cada valor é uma lista das letras corretas na ordem das perguntas, com 90, 30, 30, 25, 15, 15, 50, 50, 25 e 15 itens, respectivamente. Somente as letras das alternativas existentes são aceitas.
+Na instalação local existente, os gabaritos ficam em `data/course-answer-keys.json`, dentro da pasta ignorada pelo Git. Para outro ambiente, configure `EDIVA_COURSE_ANSWER_KEYS_PATH` com o caminho de um arquivo privado ou `EDIVA_COURSE_ANSWER_KEYS_JSON` com seu conteúdo em uma variável secreta. A variável JSON, quando definida, tem prioridade sobre o arquivo. O conteúdo é um objeto com os identificadores `adm`, `rh`, `auxiliar-financeiro`, `inteligencia-artificial`, `aprender-a-aprender`, `psicologia-no-trabalho`, `marketing-digital`, `atendimento-ao-cliente`, `politica`, `primeiro-emprego` e `cultura-brasileira`. Cada valor é uma lista das letras corretas na ordem das perguntas, com 90, 30, 30, 25, 15, 15, 50, 50, 25, 15 e 25 itens, respectivamente. Somente as letras das alternativas existentes são aceitas.
 
 Forneça esse arquivo separadamente ao servidor, com acesso restrito. Após alterar a configuração, reinicie a API. Sem um gabarito válido para o curso, cadastro, materiais, progresso e certificados já obtidos continuam disponíveis, mas novas correções retornam indisponibilidade temporária e não geram aprovação. Os testes usam respostas sintéticas e nunca os gabaritos reais.
 

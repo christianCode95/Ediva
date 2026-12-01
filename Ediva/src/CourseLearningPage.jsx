@@ -10,9 +10,8 @@ function formatDate(timestamp) {
 }
 
 function nextStudyModule(modules, moduleNumber, completedModules, alreadyCompleted) {
-  const unfinished = modules.filter(({ number }) => number !== moduleNumber && !completedModules.includes(number))
-  const candidates = alreadyCompleted ? modules : unfinished
-  return candidates.find(({ number }) => number > moduleNumber) ?? unfinished[0]
+  return modules.find(({ number }) => !completedModules.includes(number))
+    ?? (alreadyCompleted ? modules.find(({ number }) => number > moduleNumber) : undefined)
 }
 
 export default function CourseLearningPage({ course }) {
@@ -74,10 +73,10 @@ export default function CourseLearningPage({ course }) {
 
   const completedModules = data?.progress.completedModules || []
   const modules = course.modules
+  const nextPendingModule = modules.find(({ number }) => !completedModules.includes(number))
   const hasAssessment = Boolean(data?.course.hasAssessment ?? course.hasAssessment)
     && Boolean(data?.course.questions?.length)
-  const allModulesCompleted = modules.length > 0
-    && modules.every((module) => completedModules.includes(module.number))
+  const allModulesCompleted = modules.length > 0 && !nextPendingModule
   const moduleGroups = useMemo(() => {
     if (!data) return []
     return (data.course.questions || []).reduce((groups, question, index) => {
@@ -100,14 +99,19 @@ export default function CourseLearningPage({ course }) {
     setStudySelection(selection)
   }
 
+  function canStudyModule(moduleNumber) {
+    return moduleNumber === nextPendingModule?.number || completedModules.includes(moduleNumber)
+  }
+
   function visitModule(event, moduleNumber) {
     event.preventDefault()
+    if (!canStudyModule(moduleNumber)) return
     if (studySelection && studySelection.moduleNumber !== moduleNumber) selectStudy(null)
     setFocusTarget('module-heading-' + moduleNumber)
   }
 
-  async function continueModule(moduleNumber, method, { advance = true } = {}) {
-    if (completionInFlight.current) return
+  async function continueModule(moduleNumber, method, evidence) {
+    if (completionInFlight.current || !canStudyModule(moduleNumber)) return
     const selectionAtStart = selectionVersion.current
     const alreadyCompleted = completedModules.includes(moduleNumber)
     let updatedModules = completedModules
@@ -121,7 +125,7 @@ export default function CourseLearningPage({ course }) {
         const response = await fetch('/api/courses/' + course.id + '/modules/' + moduleNumber + '/complete', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({}),
+          body: JSON.stringify(evidence ?? {}),
         })
         const responseData = await response.json()
         if (!response.ok) {
@@ -154,7 +158,7 @@ export default function CourseLearningPage({ course }) {
     }
 
     // Preserve a study choice the student made while progress was saving.
-    if (!advance || selectionVersion.current !== selectionAtStart) return
+    if (selectionVersion.current !== selectionAtStart) return
     const nextModule = nextStudyModule(modules, moduleNumber, updatedModules, alreadyCompleted)
     if (nextModule) {
       const nextMethod = nextModule.videoUrl && (method === 'video' || !nextModule.url) ? 'video' : 'pdf'
@@ -250,23 +254,30 @@ export default function CourseLearningPage({ course }) {
     ? 'Ver certificado'
     : hasAssessment ? 'Ir para o questionário final' : 'Concluir os módulos'
   const progressPercent = modules.length ? Math.round((completedModules.length / modules.length) * 100) : 0
-  const nextPendingModule = modules.find(({ number }) => !completedModules.includes(number))
   const nextStepLabel = nextPendingModule
     ? completedModules.length ? 'Continuar estudos' : 'Começar curso'
     : hasAssessment ? finalLabel : 'Ver conclusão'
   const moduleIndex = modules.map((module) => {
     const isActive = studySelection?.moduleNumber === module.number
-    const status = completedModules.includes(module.number) ? 'Concluído' : isActive ? 'Em estudo' : 'A estudar'
+    const isUnlocked = canStudyModule(module.number)
+    const status = completedModules.includes(module.number) ? 'Concluído' : isActive ? 'Em estudo' : isUnlocked ? 'Disponível' : 'Bloqueado'
+    const label = (
+      <>
+        <span className="learning-index-number"><span className="sr-only">Módulo </span>{String(module.number).padStart(2, '0')}</span>
+        <span>{module.title}<small>{status}</small></span>
+      </>
+    )
     return (
       <li key={module.number}>
-        <a
-          href={'#module-heading-' + module.number}
-          aria-current={isActive ? 'location' : undefined}
-          onClick={(event) => visitModule(event, module.number)}
-        >
-          <span className="learning-index-number"><span className="sr-only">Módulo </span>{String(module.number).padStart(2, '0')}</span>
-          <span>{module.title}<small>{status}</small></span>
-        </a>
+        {isUnlocked ? (
+          <a
+            href={'#module-heading-' + module.number}
+            aria-current={isActive ? 'location' : undefined}
+            onClick={(event) => visitModule(event, module.number)}
+          >{label}</a>
+        ) : (
+          <span className="learning-index-locked">{label}</span>
+        )}
       </li>
     )
   })
@@ -274,7 +285,7 @@ export default function CourseLearningPage({ course }) {
   return (
     <CourseStudyLayout
       course={course}
-      intro="Escolha PDF ou videoaula. O botão para avançar fica abaixo da última página do PDF ou aparece quando a videoaula termina."
+      intro="Estude na ordem dos módulos. Passe por todas as páginas do PDF e assista à videoaula inteira, quando disponível, para liberar o botão Próximo módulo."
     >
         <section className="learning-progress learning-progress--overview" aria-labelledby="progress-heading">
           <div className="learning-progress-summary">
@@ -337,6 +348,7 @@ export default function CourseLearningPage({ course }) {
               {modules.map((module) => {
                 const isCompleted = completedModules.includes(module.number)
                 const isActive = studySelection?.moduleNumber === module.number
+                const isUnlocked = canStudyModule(module.number)
                 const nextModule = nextStudyModule(modules, module.number, completedModules, isCompleted)
 
                 return (
@@ -345,21 +357,25 @@ export default function CourseLearningPage({ course }) {
                     module={module}
                     isCompleted={isCompleted}
                     isActive={isActive}
-                    status={isCompleted ? 'Concluído' : isActive ? 'Em estudo' : 'A estudar'}
+                    isLocked={!isUnlocked}
+                    status={isCompleted ? 'Concluído' : isActive ? 'Em estudo' : isUnlocked ? 'Disponível' : 'Bloqueado'}
                   >
-                    <ModuleStudyMaterials
-                      courseId={course.id}
-                      module={module}
-                      isCompleted={isCompleted}
-                      completing={completingModule === module.number}
-                      completionDisabled={completingModule !== null}
-                      completionError={completionError?.moduleNumber === module.number ? completionError.message : undefined}
-                      studySelection={studySelection}
-                      onSelectStudy={selectStudy}
-                      onContinue={(method) => continueModule(module.number, method)}
-                      onVideoEnded={() => continueModule(module.number, 'video', { advance: false })}
-                      continueLabel={nextModule ? 'Próximo módulo' : finalLabel}
-                    />
+                    {isUnlocked && (
+                      <ModuleStudyMaterials
+                        courseId={course.id}
+                        module={module}
+                        studentId={data.user.id}
+                        studyRequirements={data.course.modules.find(({ number }) => number === module.number)?.studyRequirements}
+                        isCompleted={isCompleted}
+                        completing={completingModule === module.number}
+                        completionDisabled={completingModule !== null}
+                        completionError={completionError?.moduleNumber === module.number ? completionError.message : undefined}
+                        studySelection={studySelection}
+                        onSelectStudy={selectStudy}
+                        onContinue={(method, evidence) => continueModule(module.number, method, evidence)}
+                        continueLabel={nextModule ? 'Próximo módulo' : finalLabel}
+                      />
+                    )}
                   </CourseModuleCard>
                 )
               })}

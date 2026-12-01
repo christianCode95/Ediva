@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { studyEvidence } from './study-fixtures.js'
 import { psicologiaTrabalhoQuiz } from '../server/psychology-quiz.js'
 
 const appDirectory = fileURLToPath(new URL('../', import.meta.url))
@@ -122,7 +123,9 @@ test('Psicologia no Trabalho unlocks its assessment after five modules, supports
     })
     return { status: response.status, body: await response.json(), headers: response.headers }
   }
-  const complete = number => request(coursePath + '/modules/' + number + '/complete', { method: 'POST', body: {} })
+  const complete = (number, options = {}) => request(coursePath + '/modules/' + number + '/complete', {
+    method: 'POST', body: studyEvidence(courseId, number), ...options,
+  })
   const assess = answers => request(coursePath + '/assessment', { method: 'POST', body: { answers } })
   await startServer()
 
@@ -150,23 +153,20 @@ test('Psicologia no Trabalho unlocks its assessment after five modules, supports
     }
   })
 
-  await t.test('allows completion in any order and requires all five modules for the assessment', async () => {
+  await t.test('requires sequential completion of all five modules before the assessment', async () => {
+    assert.equal((await complete(5)).status, 409)
     assert.equal((await assess(expectedAnswers)).status, 409)
     assert.equal((await complete(0)).status, 400)
     assert.equal((await complete(6)).status, 400)
-    const lastModuleFirst = await complete(5)
-    assert.equal(lastModuleFirst.status, 200)
-    assert.deepEqual(lastModuleFirst.body.completedModules, [5])
-    assert.equal(lastModuleFirst.body.modulesCompletedAt, null)
-    for (let number = 1; number <= 3; number++) {
+    for (let number = 1; number <= 4; number++) {
       const response = await complete(number)
       assert.equal(response.status, 200)
-      assert.deepEqual(response.body.completedModules, [...allModules.slice(0, number), 5])
+      assert.deepEqual(response.body.completedModules, allModules.slice(0, number))
       assert.equal(response.body.modulesCompletedAt, null)
     }
-    assert.equal((await assess(expectedAnswers)).status, 409, 'Marking module 5 does not unlock the assessment while module 4 is pending')
-    assert.deepEqual((await complete(5)).body.completedModules, [1, 2, 3, 5])
-    const finalModule = await complete(4)
+    assert.equal((await assess(expectedAnswers)).status, 409, 'Module 5 is still pending')
+    assert.deepEqual((await complete(1)).body.completedModules, allModules.slice(0, 4))
+    const finalModule = await complete(5)
     assert.equal(finalModule.status, 200)
     assert.deepEqual(finalModule.body.completedModules, allModules)
     assert.ok(Number.isSafeInteger(finalModule.body.modulesCompletedAt))

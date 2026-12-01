@@ -7,7 +7,7 @@ GlobalWorkerOptions.workerSrc = workerUrl
 
 const zoomLevels = [100, 125, 150, 200]
 
-export default function PdfLessonReader({ url, title, initialPage = 1, children }) {
+export default function PdfLessonReader({ url, title, initialPage = 1, onPageRead, firstUnreadPage, children }) {
   const [attempt, setAttempt] = useState(0)
   const [loaded, setLoaded] = useState(null)
   const [selection, setSelection] = useState({ initialPage, number: initialPage })
@@ -16,6 +16,7 @@ export default function PdfLessonReader({ url, title, initialPage = 1, children 
   const [rendered, setRendered] = useState(null)
   const scrollRef = useRef(null)
   const canvasRef = useRef(null)
+  const pageEndRef = useRef(null)
   const pageStatusRef = useRef(null)
   const focusPageStatus = useRef(false)
 
@@ -92,6 +93,18 @@ export default function PdfLessonReader({ url, title, initialPage = 1, children 
   const hasPageNavigation = pdf?.numPages > 1
 
   useEffect(() => {
+    if (!onPageRead || !page || failed) return undefined
+    const marker = pageEndRef.current
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      onPageRead(pageNumber)
+      observer.disconnect()
+    })
+    observer.observe(marker)
+    return () => observer.disconnect()
+  }, [page, failed, pageNumber, onPageRead])
+
+  useEffect(() => {
     if (!focusPageStatus.current) return
     focusPageStatus.current = false
     pageStatusRef.current?.focus({ preventScroll: true })
@@ -100,6 +113,7 @@ export default function PdfLessonReader({ url, title, initialPage = 1, children 
 
   function selectPage(number, { fromFooter = false } = {}) {
     focusPageStatus.current = fromFooter
+    if (fromFooter) onPageRead?.(pageNumber)
     scrollRef.current.scrollLeft = 0
     setSelection({ initialPage, number })
   }
@@ -158,6 +172,7 @@ export default function PdfLessonReader({ url, title, initialPage = 1, children 
           <p>{page.text || 'Esta página não oferece texto selecionável.'}</p>
         </details>
       )}
+      {page && !failed && onPageRead && <div className="pdf-lesson-read-marker" ref={pageEndRef} aria-hidden="true" />}
       {page && !failed && (hasPageNavigation || children) && (
         <div className="pdf-lesson-footer">
           {hasPageNavigation && (
@@ -175,6 +190,14 @@ export default function PdfLessonReader({ url, title, initialPage = 1, children 
                 <button className="pdf-lesson-next" type="button" onClick={() => selectPage(pageNumber + 1, { fromFooter: true })}>
                   Próxima página
                 </button>
+              )}
+              {lastPage && firstUnreadPage != null && firstUnreadPage < pageNumber && (
+                <button type="button" onClick={() => selectPage(firstUnreadPage, { fromFooter: true })}>
+                  Ir à página pendente {firstUnreadPage}
+                </button>
+              )}
+              {!lastPage && onPageRead && firstUnreadPage == null && children && pageNumber + 1 < pdf.numPages && (
+                <button type="button" onClick={() => selectPage(pdf.numPages, { fromFooter: true })}>Ir à última página</button>
               )}
             </nav>
           )}

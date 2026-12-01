@@ -6,10 +6,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { studyEvidence } from './study-fixtures.js'
 import { auxiliarFinanceiroQuiz } from '../server/finance-quiz.js'
 
 const appDirectory = fileURLToPath(new URL('../', import.meta.url))
-const coursePath = '/api/courses/auxiliar-financeiro'
+const courseId = 'auxiliar-financeiro'
+const coursePath = '/api/courses/' + courseId
 // Deliberately synthetic answers exercise grading without publishing the real key.
 const expectedAnswers = auxiliarFinanceiroQuiz.questions.map((question, index) => question.options[index % 4].key)
 const syntheticAnswerKeys = { 'auxiliar-financeiro': expectedAnswers }
@@ -123,7 +125,9 @@ test('financial assessment unlocks after ten modules, supports review and persis
     return { status: response.status, body: await response.json(), headers: response.headers }
   }
 
-  const complete = number => request(coursePath + '/modules/' + number + '/complete', { method: 'POST', body: {} })
+  const complete = (number, options = {}) => request(coursePath + '/modules/' + number + '/complete', {
+    method: 'POST', body: studyEvidence(courseId, number), ...options,
+  })
   const assess = answers => request(coursePath + '/assessment', { method: 'POST', body: { answers } })
   await startServer()
 
@@ -151,24 +155,22 @@ test('financial assessment unlocks after ten modules, supports review and persis
     assert.equal((await request('/api/courses/unknown-course')).status, 404)
   })
 
-  await t.test('allows completion in any order and requires every module for the assessment', async () => {
+  await t.test('requires sequential completion of every module for the assessment', async () => {
     assert.equal((await assess(expectedAnswers)).status, 409)
     assert.equal((await complete(0)).status, 400)
     assert.equal((await complete(11)).status, 400)
-    const lastModuleFirst = await complete(10)
-    assert.equal(lastModuleFirst.status, 200)
-    assert.deepEqual(lastModuleFirst.body.completedModules, [10])
-    assert.equal(lastModuleFirst.body.modulesCompletedAt, null)
-    for (let number = 1; number <= 8; number++) {
+    assert.equal((await complete(10)).status, 409)
+    for (let number = 1; number <= 9; number++) {
       const result = await complete(number)
       assert.equal(result.status, 200)
-      assert.deepEqual(result.body.completedModules, [...Array.from({ length: number }, (_, index) => index + 1), 10])
+      assert.deepEqual(result.body.completedModules, Array.from({ length: number }, (_, index) => index + 1))
+      assert.equal(result.body.modulesCompletedAt, null)
     }
-    assert.equal((await assess(expectedAnswers)).status, 409, 'Marking module 10 does not unlock the assessment while module 9 is pending')
-    const repeated = await complete(10)
+    assert.equal((await assess(expectedAnswers)).status, 409, 'Module 10 is still pending')
+    const repeated = await complete(9)
     assert.equal(repeated.status, 200)
     assert.equal(repeated.body.completedModules.length, 9)
-    const finalModule = await complete(9)
+    const finalModule = await complete(10)
     assert.equal(finalModule.status, 200)
     assert.equal(finalModule.body.completedModules.length, 10)
     assert.ok(Number.isSafeInteger(finalModule.body.modulesCompletedAt))
@@ -271,9 +273,7 @@ test('financial assessment unlocks after ten modules, supports review and persis
     assert.equal(registration.status, 201)
     const privateFileCookie = registration.headers.get('set-cookie').split(';')[0]
     for (let number = 1; number <= 10; number++) {
-      assert.equal((await request(coursePath + '/modules/' + number + '/complete', {
-        method: 'POST', body: {}, session: privateFileCookie,
-      })).status, 200)
+      assert.equal((await complete(number, { session: privateFileCookie })).status, 200)
     }
     const graded = await request(coursePath + '/assessment', {
       method: 'POST', body: { answers: expectedAnswers }, session: privateFileCookie,

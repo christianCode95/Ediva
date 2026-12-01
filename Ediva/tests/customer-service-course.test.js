@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { studyEvidence } from './study-fixtures.js'
 
 const appDirectory = fileURLToPath(new URL('../', import.meta.url))
 const courseId = 'atendimento-ao-cliente'
@@ -100,7 +101,9 @@ test('Atendimento ao Cliente unlocks its final assessment and saves a certificat
     return { status: response.status, body: await response.json(), headers: response.headers }
   }
 
-  const complete = (number, options = {}) => request(coursePath + '/modules/' + number + '/complete', { method: 'POST', body: {}, ...options })
+  const complete = (number, options = {}) => request(coursePath + '/modules/' + number + '/complete', {
+    method: 'POST', body: studyEvidence(courseId, number), ...options,
+  })
   const assess = (answers, options = {}) => request(coursePath + '/assessment', { method: 'POST', body: { answers }, ...options })
   await startServer()
 
@@ -149,19 +152,16 @@ test('Atendimento ao Cliente unlocks its final assessment and saves a certificat
     assert.deepEqual((await request(coursePath)).body.progress.completedModules, [])
   })
 
-  await t.test('saves modules in any order and unlocks the assessment when all ten are complete', async () => {
-    const lastModuleFirst = await complete(10)
-    assert.equal(lastModuleFirst.status, 200)
-    assert.deepEqual(lastModuleFirst.body.completedModules, [10])
-    assert.equal(lastModuleFirst.body.modulesCompletedAt, null)
+  await t.test('saves modules in sequence and unlocks the assessment when all ten are complete', async () => {
+    assert.equal((await complete(10)).status, 409)
     assert.equal((await assess(syntheticAnswers)).status, 409)
-    for (const number of allModules.slice(0, -1)) {
+    for (const number of allModules) {
       const result = await complete(number)
       assert.equal(result.status, 200, 'module ' + number)
-      assert.deepEqual(result.body.completedModules, [...allModules.slice(0, number), 10])
-      if (number < 9) assert.equal(result.body.modulesCompletedAt, null)
-      if (number === 8) assert.equal((await assess(syntheticAnswers)).status, 409, 'Module 9 is still pending')
-      if (number === 9) completedAt = result.body.modulesCompletedAt
+      assert.deepEqual(result.body.completedModules, allModules.slice(0, number))
+      if (number < 10) assert.equal(result.body.modulesCompletedAt, null)
+      if (number === 9) assert.equal((await assess(syntheticAnswers)).status, 409, 'Module 10 is still pending')
+      if (number === 10) completedAt = result.body.modulesCompletedAt
     }
     assert.ok(Number.isSafeInteger(completedAt) && completedAt > 0)
     for (const number of [1, 5, 10]) {
@@ -218,7 +218,8 @@ test('Atendimento ao Cliente unlocks its final assessment and saves a certificat
     assert.equal(registered.status, 201)
     secondCookie = registered.headers.get('set-cookie').split(';')[0]
     assert.deepEqual((await request(coursePath, { session: secondCookie })).body.progress.completedModules, [])
-    assert.equal((await complete(2, { session: secondCookie })).status, 200)
+    assert.equal((await complete(2, { session: secondCookie })).status, 409)
+    assert.equal((await complete(1, { session: secondCookie })).status, 200)
     assert.equal((await assess(syntheticAnswers, { session: secondCookie })).status, 409)
     assert.deepEqual((await request(coursePath)).body.progress.completedModules, allModules)
   })
@@ -233,7 +234,7 @@ test('Atendimento ao Cliente unlocks its final assessment and saves a certificat
     assert.deepEqual(saved.body.progress.assessment, certificate)
     const second = await request(coursePath, { session: secondCookie })
     assert.equal(second.status, 200)
-    assert.deepEqual(second.body.progress.completedModules, [2])
+    assert.deepEqual(second.body.progress.completedModules, [1])
     assert.equal(second.body.progress.modulesCompletedAt, null)
     assert.equal(second.body.progress.assessment, null)
   })

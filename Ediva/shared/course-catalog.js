@@ -217,6 +217,22 @@ export const courseCatalog = [
     "videoPendingModules": [5]
   },
   {
+    "id": "cultura-brasileira",
+    "hasAssessment": true,
+    "title": "Cultura Brasileira",
+    "description": "Das raízes indígenas, africanas e europeias ao Brasil de hoje.",
+    "image": "/cultura-brasileira.jpeg",
+    "category": "cultura brasileira história patrimônio",
+    "folder": "CULTURA BRASILEIRA",
+    "moduleTitles": [
+      "Raízes: indígenas, africanos e europeus",
+      "Colônia e Império: fé, arte e língua",
+      "Modernismo, rádio e música popular",
+      "Cultura popular e regional",
+      "Brasil contemporâneo e patrimônio"
+    ]
+  },
+  {
     "title": "Informática Básica",
     "description": "Para o dia a dia e o mercado de trabalho.",
     "image": "/informatica-basica.jpeg",

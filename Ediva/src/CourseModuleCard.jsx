@@ -2,12 +2,13 @@ export default function CourseModuleCard({
   module,
   isCompleted = false,
   isActive = false,
+  isLocked = false,
   status,
   children,
 }) {
   return (
     <li
-      className={'learning-module' + (isCompleted ? ' is-completed' : '') + (isActive ? ' is-active' : '')}
+      className={'learning-module' + (isCompleted ? ' is-completed' : '') + (isActive ? ' is-active' : '') + (isLocked ? ' is-locked' : '')}
       id={'module-' + module.number}
     >
       <div className="learning-module-info">

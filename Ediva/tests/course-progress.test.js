@@ -7,9 +7,11 @@ import path from 'node:path'
 import process from 'node:process'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { studyEvidence } from './study-fixtures.js'
 
 const appDirectory = fileURLToPath(new URL('../', import.meta.url))
-const coursePath = '/api/courses/primeiro-emprego'
+const courseId = 'primeiro-emprego'
+const coursePath = '/api/courses/' + courseId
 const allModules = [1, 2, 3, 4, 5]
 const optionKeys = ['A', 'B', 'C', 'D']
 const questionCount = 15
@@ -105,7 +107,9 @@ test('Primeiro Emprego saves progress and certifies a perfect assessment', { tim
     return { status: response.status, body: await response.json(), headers: response.headers }
   }
 
-  const complete = (number, options = {}) => request(coursePath + '/modules/' + number + '/complete', { method: 'POST', body: {}, ...options })
+  const complete = (number, options = {}) => request(coursePath + '/modules/' + number + '/complete', {
+    method: 'POST', body: studyEvidence(courseId, number), ...options,
+  })
   const assess = (answers, options = {}) => request(coursePath + '/assessment', { method: 'POST', body: { answers }, ...options })
   await startServer()
 
@@ -161,25 +165,34 @@ test('Primeiro Emprego saves progress and certifies a perfect assessment', { tim
     assert.deepEqual((await request(coursePath)).body.progress.completedModules, [])
   })
 
-  await t.test('saves modules in any order and unlocks grading after the fifth completion', async () => {
-    const lastModuleFirst = await complete(5)
-    assert.equal(lastModuleFirst.status, 200)
-    assert.deepEqual(lastModuleFirst.body.completedModules, [5])
-    assert.equal(lastModuleFirst.body.modulesCompletedAt, null)
-    assert.deepEqual((await complete(5)).body.completedModules, [5], 'Repeated completion must not duplicate progress')
-    for (let number = 1; number < 5; number++) {
+  await t.test('rejects unseen PDF pages and unwatched video segments', async () => {
+    const evidence = studyEvidence(courseId, 1)
+    const duration = evidence.videoRanges[0][1]
+    assert.equal((await complete(1, { body: {} })).status, 409)
+    assert.equal((await complete(1, { body: { ...evidence, pdfPages: evidence.pdfPages.slice(1) } })).status, 409)
+    assert.equal((await complete(1, { body: { ...evidence, videoRanges: [] } })).status, 409)
+    assert.equal((await complete(1, { body: {
+      ...evidence,
+      videoRanges: [[0, duration / 3], [duration * 2 / 3, duration]],
+    } })).status, 409)
+    assert.deepEqual((await request(coursePath)).body.progress.completedModules, [])
+  })
+
+  await t.test('saves modules in sequence and unlocks grading after the fifth completion', async () => {
+    assert.equal((await complete(5)).status, 409)
+    for (const number of allModules) {
       const result = await complete(number)
       assert.equal(result.status, 200, 'module ' + number)
-      assert.deepEqual(result.body.completedModules, [...allModules.slice(0, number), 5])
-      if (number < 4) assert.equal(result.body.modulesCompletedAt, null)
-      if (number === 3) assert.equal((await assess(syntheticAnswers)).status, 409)
+      assert.deepEqual(result.body.completedModules, allModules.slice(0, number))
+      if (number < 5) assert.equal(result.body.modulesCompletedAt, null)
+      if (number === 4) assert.equal((await assess(syntheticAnswers)).status, 409)
     }
     const saved = (await request(coursePath)).body.progress
     assert.deepEqual(saved.completedModules, allModules)
     assert.ok(Number.isSafeInteger(saved.modulesCompletedAt) && saved.modulesCompletedAt > 0)
     assert.equal(saved.assessment, null)
     modulesCompletedAt = saved.modulesCompletedAt
-    const repeated = await complete(5)
+    const repeated = await complete(5, { body: {} })
     assert.equal(repeated.status, 200)
     assert.deepEqual(repeated.body.completedModules, allModules)
     assert.equal(repeated.body.modulesCompletedAt, modulesCompletedAt)
@@ -236,7 +249,8 @@ test('Primeiro Emprego saves progress and certifies a perfect assessment', { tim
     assert.equal(second.status, 200)
     assert.deepEqual(second.body.progress.completedModules, [])
     assert.equal(second.body.progress.assessment, null)
-    assert.equal((await complete(2, { session: secondCookie })).status, 200)
+    assert.equal((await complete(2, { session: secondCookie })).status, 409)
+    assert.equal((await complete(1, { session: secondCookie })).status, 200)
     assert.equal((await assess(syntheticAnswers, { session: secondCookie })).status, 409)
     assert.deepEqual((await request(coursePath)).body.progress.completedModules, allModules)
   })
@@ -251,7 +265,7 @@ test('Primeiro Emprego saves progress and certifies a perfect assessment', { tim
     assert.deepEqual(first.body.progress.assessment, certificate)
     const second = await request(coursePath, { session: secondCookie })
     assert.equal(second.status, 200)
-    assert.deepEqual(second.body.progress.completedModules, [2])
+    assert.deepEqual(second.body.progress.completedModules, [1])
     assert.equal(second.body.progress.modulesCompletedAt, null)
     assert.equal(second.body.progress.assessment, null)
   })
