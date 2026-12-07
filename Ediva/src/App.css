@@ -383,6 +383,73 @@ main {
   color: #b400f3;
 }
 
+.launch-pricing {
+  margin: 18px 0 24px;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid #e0d2f6;
+  border-radius: 18px;
+  background: #f6f0ff;
+  color: #28145f;
+}
+
+.launch-pricing h2 {
+  margin: 0 0 14px;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.launch-pricing-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.launch-pricing-list li {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 13px 15px;
+  border: 1px solid #e5daf6;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.launch-pricing-list h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.launch-pricing-list strong {
+  color: #4d198f;
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.launch-pricing-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 14px;
+}
+
+.launch-pricing-footer p {
+  margin: 0;
+  flex: 1 1 290px;
+  color: #4b3a66;
+}
+
+.launch-pricing-footer .button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
 .course-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -468,6 +535,22 @@ main {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.8;
+}
+
+.course-price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  margin: 8px 0 0;
+  color: #49356d;
+  font-size: .8125rem;
+}
+
+.course-price strong {
+  color: #4d198f;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .course-link {

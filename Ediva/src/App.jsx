@@ -10,6 +10,10 @@ import './App.css'
 
 const logoImage = '/1792417085611.webp'
 const contactEmail = 'edivacursos@gmail.com'
+const launchCoursePrices = {
+  20: { amount: 'Grátis' },
+  40: { amount: 'R$ 49,90', installments: 'ou 5x de R$ 9,98' },
+}
 const pageTitles = {
   '/': 'Aprenda, pratique e transforme',
   '/cursos': 'Cursos',
@@ -34,6 +38,7 @@ const pageTitles = {
 }
 const courses = courseCatalog.map(({ folder, moduleTitles, videoPendingModules = [], ...course }) => ({
   ...course,
+  launchPrice: launchCoursePrices[course.workloadHours],
   modules: folder ? modulesInCourse(folder, moduleTitles).map((module) => (
     videoPendingModules.includes(module.number)
       ? { ...module, videoUrl: undefined, videoPending: true }
@@ -416,6 +421,29 @@ function App() {
           </a>
         </div>
 
+        {routePath === '/cursos' && (
+          <section className="launch-pricing" aria-labelledby="launch-pricing-title">
+            <h2 id="launch-pricing-title">Preços de lançamento</h2>
+            <ul className="launch-pricing-list">
+              {Object.entries(launchCoursePrices).map(([hours, offer]) => (
+                <li key={hours}>
+                  <h3>Cursos de {hours} horas</h3>
+                  <strong>{offer.amount}</strong>
+                  {offer.installments && <span>{offer.installments}</span>}
+                </li>
+              ))}
+              <li>
+                <h3>Combo de 3 cursos de 40 horas</h3>
+                <strong>R$ 119,90</strong>
+              </li>
+            </ul>
+            <div className="launch-pricing-footer">
+              <p>Os cursos incluem apostilas, videoaulas disponíveis, questionário e certificado após aprovação.</p>
+              <a className="button button-outline" href={appLink('/contato')}>Informações sobre inscrições</a>
+            </div>
+          </section>
+        )}
+
         <div className="course-grid" id="lista-de-cursos">
           {filteredCourses.map((course) => (
             <article className="course-card" key={course.title}>
@@ -427,9 +455,15 @@ function App() {
                 </div>
               </div>
               <div className="course-meta">
-                <span><ClockIcon />No seu ritmo</span>
+                <span><ClockIcon />{course.workloadHours ? course.workloadHours + ' horas' : 'No seu ritmo'}</span>
                 <span><ModulesIcon />{course.modules.length ? `${course.modules.length} módulos` : 'Em breve'}</span>
               </div>
+              {course.launchPrice && (
+                <p className="course-price">
+                  <strong>{course.launchPrice.amount}</strong>
+                  {course.launchPrice.installments && <span>{course.launchPrice.installments}</span>}
+                </p>
+              )}
               {course.id && course.modules.length ? (
                 <a
                   className="course-link"

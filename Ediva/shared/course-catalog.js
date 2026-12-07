@@ -3,6 +3,7 @@
 export const courseCatalog = [
   {
     "id": "adm",
+    "workloadHours": 40,
     "hasAssessment": true,
     "title": "Administração",
     "description": "Organização, rotinas e primeiros passos no mercado de trabalho.",
@@ -24,6 +25,7 @@ export const courseCatalog = [
   },
   {
     "id": "rh",
+    "workloadHours": 40,
     "hasAssessment": true,
     "title": "Gestão de Recursos Humanos",
     "description": "Recrutamento, desenvolvimento de equipes e rotinas de RH.",
@@ -45,6 +47,7 @@ export const courseCatalog = [
   },
   {
     "id": "auxiliar-financeiro",
+    "workloadHours": 40,
     "hasAssessment": true,
     "title": "Auxiliar Financeiro",
     "description": "Contas a pagar e receber, fluxo de caixa e rotinas da área financeira.",
@@ -66,6 +69,7 @@ export const courseCatalog = [
   },
   {
     "id": "primeiro-emprego",
+    "workloadHours": 20,
     "hasAssessment": true,
     "title": "Primeiro Emprego",
     "description": "Prepare seu currículo, entrevistas e próximos passos profissionais.",
@@ -82,6 +86,7 @@ export const courseCatalog = [
   },
   {
     "id": "politica",
+    "workloadHours": 20,
     "hasAssessment": true,
     "title": "Política e Cidadania",
     "description": "Conceitos políticos, pensamento crítico e participação cidadã.",
@@ -124,6 +129,7 @@ export const courseCatalog = [
   },
   {
     "id": "aprender-a-aprender",
+    "workloadHours": 20,
     "hasAssessment": true,
     "title": "Aprender a Aprender",
     "description": "Memória, concentração e estratégias para organizar seus estudos com autonomia.",
@@ -140,6 +146,7 @@ export const courseCatalog = [
   },
   {
     "id": "psicologia-no-trabalho",
+    "workloadHours": 20,
     "hasAssessment": true,
     "title": "Psicologia no Trabalho",
     "description": "Comunicação, inteligência emocional e bem-estar nas relações profissionais.",
@@ -156,6 +163,7 @@ export const courseCatalog = [
   },
   {
     "id": "inteligencia-artificial",
+    "workloadHours": 20,
     "hasAssessment": true,
     "title": "Inteligência Artificial",
     "description": "Use a IA nos estudos e no trabalho, conhecendo seus limites, riscos e cuidados éticos.",
@@ -175,6 +183,7 @@ export const courseCatalog = [
   },
   {
     "id": "atendimento-ao-cliente",
+    "workloadHours": 40,
     "hasAssessment": true,
     "title": "Atendimento ao Cliente",
     "description": "Do primeiro contato à fidelização.",
@@ -196,6 +205,7 @@ export const courseCatalog = [
   },
   {
     "id": "marketing-digital",
+    "workloadHours": 40,
     "hasAssessment": true,
     "title": "Marketing Digital",
     "description": "Estratégias para atrair clientes e construir sua marca.",
@@ -218,6 +228,7 @@ export const courseCatalog = [
   },
   {
     "id": "cultura-brasileira",
+    "workloadHours": 20,
     "hasAssessment": true,
     "title": "Cultura Brasileira",
     "description": "Das raízes indígenas, africanas e europeias ao Brasil de hoje.",
@@ -234,6 +245,7 @@ export const courseCatalog = [
   },
   {
     "id": "empreendedorismo-e-mei",
+    "workloadHours": 40,
     "hasAssessment": true,
     "title": "Empreendedorismo e MEI",
     "description": "Da ideia à gestão do negócio, com orientações para se formalizar como MEI.",
