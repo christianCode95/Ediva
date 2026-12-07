@@ -13,7 +13,10 @@ export default function CourseStudyLayout({ course, intro, children }) {
     <main className="learning-page">
       <a className="learning-skip-link" href="#learning-main">Pular para o conteúdo do curso</a>
       <header className="learning-header">
-        <a className="learning-brand" href={appLink('/')} aria-label="EDIVA, página inicial">EDIVA</a>
+        <a className="learning-brand" href={appLink('/')} aria-label="EDIVA, página inicial">
+          <img src={assetLink('/favicon.png')} alt="" width="46" height="46" />
+          <span>EDIVA</span>
+        </a>
         <nav aria-label="Navegação da área de estudos">
           <a href={appLink('/conta')}>Minha conta</a>
           <a href={appLink('/cursos')}>Todos os cursos</a>

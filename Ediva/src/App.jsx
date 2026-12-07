@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import AccountPage, { AccountHome, PrivacyPage } from './AccountPage.jsx'
 import CourseLearningPage from './CourseLearningPage.jsx'
+import CourseCategories from './CourseCategories.jsx'
 import AboutPage from './AboutPage.jsx'
+import { categoryIncludesCourse, courseCategories, getCourseCategory } from './course-categories.js'
 import { modulesInCourse } from '#course-materials'
 import { courseCatalog } from '../shared/course-catalog.js'
 import { appLink, assetLink, currentRoutePath, isPagesBuild, isStudentRoute } from './site-links.js'
 import './App.css'
 
-const logoImage = '/1792417085611.webp'
+const logoImage = '/favicon.png'
 const contactEmail = 'edivacursos@gmail.com'
 const launchCoursePrices = {
   20: { amount: 'Grátis' },
@@ -45,7 +47,35 @@ const courses = courseCatalog.map(({ folder, moduleTitles, videoPendingModules =
       : module
   )) : [],
 }))
-const homeCourses = courses.filter((course) => course.id && course.modules.length)
+const upcomingCourses = courseCategories.flatMap((category) => category.upcoming
+  .filter((title) => !courses.some((course) => course.title === title))
+  .map((title) => ({ title, category: category.title, modules: [] })))
+const catalogCourses = [...courses, ...upcomingCourses]
+
+function LaunchPricing() {
+  return (
+    <section className="launch-pricing" aria-labelledby="launch-pricing-title">
+      <h2 id="launch-pricing-title">Preços de lançamento</h2>
+      <ul className="launch-pricing-list">
+        {Object.entries(launchCoursePrices).map(([hours, offer]) => (
+          <li key={hours}>
+            <h3>Cursos de {hours} horas</h3>
+            <strong>{offer.amount}</strong>
+            {offer.installments && <span>{offer.installments}</span>}
+          </li>
+        ))}
+        <li>
+          <h3>Combo de 3 cursos de 40 horas</h3>
+          <strong>R$ 119,90</strong>
+        </li>
+      </ul>
+      <div className="launch-pricing-footer">
+        <p>Os cursos incluem apostilas, videoaulas disponíveis, questionário e certificado após aprovação.</p>
+        <a className="button button-outline" href={appLink('/contato')}>Informações sobre inscrições</a>
+      </div>
+    </section>
+  )
+}
 
 const benefits = [
   {
@@ -118,6 +148,10 @@ function ModulesIcon() {
 
 function App() {
   const routePath = currentRoutePath()
+  const activeCategory = routePath === '/cursos'
+    ? getCourseCategory(new URLSearchParams(window.location.search).get('area'))
+    : undefined
+  const studyingCourse = courses.find((course) => course.id && '/estudar/' + course.id === routePath)
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -125,27 +159,32 @@ function App() {
   const [signedInUser, setSignedInUser] = useState(null)
   const [accountChecked, setAccountChecked] = useState(isPagesBuild)
   const menuRef = useRef(null)
+  const categoryMenuRef = useRef(null)
   const menuToggleRef = useRef(null)
   const searchInputRef = useRef(null)
   const searchToggleRef = useRef(null)
   const modalRef = useRef(null)
   const modalCloseRef = useRef(null)
   const modalOpenerRef = useRef(null)
-  const visibleCourses = routePath === '/' ? homeCourses : courses
-
   const filteredCourses = useMemo(() => {
+    const visibleCourses = activeCategory
+      ? catalogCourses.filter((course) => categoryIncludesCourse(activeCategory, course))
+      : catalogCourses
     const queryTerms = normalizeForSearch(query.trim()).split(/\s+/).filter(Boolean)
     if (!queryTerms.length) return visibleCourses
 
     return visibleCourses.filter((course) => {
       const searchableText = normalizeForSearch(
-        `${course.title} ${course.description} ${course.category} ${course.modules.map((module) => module.title).join(' ')}`,
+        `${course.title} ${course.description || ''} ${course.category} ${course.modules.map((module) => module.title).join(' ')}`,
       )
       return queryTerms.every((term) => searchableText.includes(term))
     })
-  }, [query, visibleCourses])
+  }, [query, activeCategory])
 
-  const closeMenu = () => setMenuOpen(false)
+  const closeMenu = () => {
+    setMenuOpen(false)
+    if (categoryMenuRef.current) categoryMenuRef.current.open = false
+  }
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus()
@@ -190,6 +229,17 @@ function App() {
   const closeModal = () => setModal(null)
 
   useEffect(() => {
+    const categoryMenu = categoryMenuRef.current
+    if (!categoryMenu) return undefined
+
+    const handleOutsidePointer = (event) => {
+      if (!categoryMenu.contains(event.target)) categoryMenu.open = false
+    }
+    document.addEventListener('pointerdown', handleOutsidePointer)
+    return () => document.removeEventListener('pointerdown', handleOutsidePointer)
+  }, [])
+
+  useEffect(() => {
     if (!menuOpen) return undefined
 
     const closeOnOutsideClick = (event) => {
@@ -198,7 +248,10 @@ function App() {
       }
     }
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setMenuOpen(false)
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        setMenuOpen(false)
+        menuToggleRef.current?.focus()
+      }
     }
 
     document.addEventListener('pointerdown', closeOnOutsideClick)
@@ -253,8 +306,8 @@ function App() {
   }, [modal])
 
   useEffect(() => {
-    document.title = `${pageTitles[routePath] || 'Página não encontrada'} | EDIVA`
-  }, [routePath])
+    document.title = `${studyingCourse?.title || activeCategory?.title || pageTitles[routePath] || 'Página não encontrada'} | EDIVA`
+  }, [routePath, studyingCourse, activeCategory])
 
   useEffect(() => {
     if (isPagesBuild && isStudentRoute(routePath)) {
@@ -276,7 +329,6 @@ function App() {
   if (routePath === '/entrar') return <AccountPage mode="login" />
   if (routePath === '/cadastro') return <AccountPage mode="signup" />
   if (routePath === '/conta') return <AccountHome />
-  const studyingCourse = courses.find((course) => course.id && `/estudar/${course.id}` === routePath)
   if (studyingCourse) {
     return <CourseLearningPage course={studyingCourse} />
   }
@@ -285,7 +337,8 @@ function App() {
   const firstName = signedInUser?.name.trim().split(/\s+/)[0]
 
   return (
-    <main>
+    <div className="public-site">
+      <a className="site-skip-link" href="#site-content">Pular para o conteúdo</a>
       <header className="site-header">
         <a className="brand" href={appLink('/')} aria-label="EDIVA, início" onClick={closeMenu}>
           <span className="brand-symbol" aria-hidden="true">
@@ -319,6 +372,28 @@ function App() {
         >
           <a className={routePath === '/' ? 'active' : undefined} aria-current={routePath === '/' ? 'page' : undefined} href={appLink('/')} onClick={closeMenu}>Início</a>
           <a className={routePath === '/cursos' ? 'active' : undefined} aria-current={routePath === '/cursos' ? 'page' : undefined} href={appLink('/cursos')} onClick={closeMenu}>Cursos</a>
+          <details
+            className="category-menu"
+            ref={categoryMenuRef}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && event.currentTarget.open) {
+                event.preventDefault()
+                event.currentTarget.open = false
+                event.currentTarget.querySelector('summary')?.focus()
+              }
+            }}
+          >
+            <summary>Categorias</summary>
+            <ul>
+              {courseCategories.map((category) => (
+                <li key={category.id}>
+                  <a href={appLink('/cursos?area=' + category.id)} onClick={closeMenu}>
+                    {category.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
           <a className={routePath === '/sobre-a-ediva' ? 'active' : undefined} aria-current={routePath === '/sobre-a-ediva' ? 'page' : undefined} href={appLink('/sobre-a-ediva')} onClick={closeMenu}>Sobre a EDIVA</a>
           <a className={routePath === '/como-funciona' ? 'active' : undefined} aria-current={routePath === '/como-funciona' ? 'page' : undefined} href={appLink('/como-funciona')} onClick={closeMenu}>Como funciona</a>
           <a className={routePath === '/blog' ? 'active' : undefined} aria-current={routePath === '/blog' ? 'page' : undefined} href={appLink('/blog')} onClick={closeMenu}>Blog</a>
@@ -346,7 +421,7 @@ function App() {
               ref={searchInputRef}
               type="search"
               aria-label="Buscar cursos, temas ou habilidades"
-              placeholder="Buscar cursos, temas ou habilidades..."
+              placeholder="Buscar cursos e temas…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -379,83 +454,64 @@ function App() {
           ))}
         </div>
       </header>
+      <main id="site-content" tabIndex="-1">
 
       {routePath === '/' && (
-      <section className="hero" id="inicio" aria-label="Aprenda, pratique e transforme">
-        <h1 className="sr-only">Aprenda. Pratique. Transforme.</h1>
-        <img
-          className="hero-image"
-          src={assetLink('/1792417090917.webp')}
-          alt="Materiais de estudo ao lado de um computador com a identidade visual da EDIVA."
-          fetchPriority="high"
-        />
-        <div className="hero-mobile-copy">
-          <div className="hero-mobile-title" aria-hidden="true"><span>Aprenda.</span><span>Pratique.</span><em>Transforme.</em></div>
-          <p>Cursos 100% online, práticos e acessíveis para você desenvolver novas habilidades.</p>
-        </div>
-        <div className="hero-actions">
-          <a className="button button-primary hero-primary" href={appLink('/cursos')}>
-            <span className="desktop-label">Conheça nossos cursos</span>
-            <span className="mobile-label">Ver cursos</span>
-            <ArrowIcon />
-          </a>
-          <a className="button button-outline hero-secondary" href="#como-funciona">
-            <span className="desktop-label">Saiba como funciona</span>
-            <span className="mobile-label">Como funciona</span>
-            <span className="play-dot" aria-hidden="true">▶</span>
-          </a>
-        </div>
-      </section>
+        <section className="hero" id="inicio" aria-labelledby="hero-title">
+          <div className="hero-inner">
+            <div className="hero-copy">
+              <h1 id="hero-title"><span>Aprenda.</span> <span>Pratique.</span> <span>Transforme.</span></h1>
+              <p>Cursos 100% online, práticos e acessíveis para você desenvolver novas habilidades e conquistar mais oportunidades.</p>
+              <div className="hero-actions">
+                <a className="button button-primary" href="#categorias">Ver todas as categorias <ArrowIcon /></a>
+                <a className="button button-outline" href={appLink('/como-funciona')}>Como funciona</a>
+              </div>
+            </div>
+            <div className="hero-visual">
+              <img src={assetLink('/1792417090917.webp')} alt="" fetchPriority="high" />
+            </div>
+          </div>
+        </section>
       )}
 
-      {(routePath === '/' || routePath === '/cursos') && (
+      {(routePath === '/cursos' || (routePath === '/' && query.trim())) && (
       <section className={`courses-section${routePath === '/cursos' ? ' page-courses' : ''}`} id="cursos">
         <div className="section-heading">
           <div>
-            {routePath === '/cursos' && <p className="section-eyebrow">ESTUDE NO SEU RITMO</p>}
-            <h1>Nossos <span>cursos</span></h1>
-            <p>Escolha a área que mais combina com os seus objetivos.</p>
+            {routePath === '/cursos' ? (
+              <h1>{activeCategory ? activeCategory.title : <>Nossos <span>cursos</span></>}</h1>
+            ) : (
+              <h2>Resultados da busca</h2>
+            )}
+            {routePath === '/cursos' && !activeCategory && <p>Escolha uma área de conhecimento e encontre seu próximo curso.</p>}
           </div>
-          <a href={routePath === '/' ? appLink('/cursos') : '#lista-de-cursos'} className="all-courses">
-            Ver todos os cursos <ArrowIcon />
-          </a>
         </div>
 
         {routePath === '/cursos' && (
-          <section className="launch-pricing" aria-labelledby="launch-pricing-title">
-            <h2 id="launch-pricing-title">Preços de lançamento</h2>
-            <ul className="launch-pricing-list">
-              {Object.entries(launchCoursePrices).map(([hours, offer]) => (
-                <li key={hours}>
-                  <h3>Cursos de {hours} horas</h3>
-                  <strong>{offer.amount}</strong>
-                  {offer.installments && <span>{offer.installments}</span>}
-                </li>
-              ))}
-              <li>
-                <h3>Combo de 3 cursos de 40 horas</h3>
-                <strong>R$ 119,90</strong>
-              </li>
-            </ul>
-            <div className="launch-pricing-footer">
-              <p>Os cursos incluem apostilas, videoaulas disponíveis, questionário e certificado após aprovação.</p>
-              <a className="button button-outline" href={appLink('/contato')}>Informações sobre inscrições</a>
-            </div>
-          </section>
+          <form className="catalog-area-filter" action={appLink('/cursos')} method="get">
+            <label htmlFor="catalog-area">Área de conhecimento</label>
+            <select id="catalog-area" name="area" defaultValue={activeCategory?.id || ''}>
+              <option value="">Todas as áreas</option>
+              {courseCategories.map((category) => <option value={category.id} key={category.id}>{category.title}</option>)}
+            </select>
+            <button className="button button-outline" type="submit">Filtrar</button>
+          </form>
         )}
+
+        {routePath === '/cursos' && !activeCategory && !query.trim() && <LaunchPricing />}
 
         <div className="course-grid" id="lista-de-cursos">
           {filteredCourses.map((course) => (
-            <article className="course-card" key={course.title}>
+            <article className={`course-card${course.modules.length ? '' : ' course-card--upcoming'}`} key={course.title}>
               <div className="course-overview">
-                <img className="course-icon" src={assetLink(course.image)} alt="" loading="lazy" decoding="async" />
+                {course.image && <img className="course-icon" src={assetLink(course.image)} alt="" loading="lazy" decoding="async" />}
                 <div className="course-copy">
                   <h2>{course.title}</h2>
-                  <p>{course.description}</p>
+                  {course.description && <p>{course.description}</p>}
                 </div>
               </div>
               <div className="course-meta">
-                <span><ClockIcon />{course.workloadHours ? course.workloadHours + ' horas' : 'No seu ritmo'}</span>
+                {course.workloadHours && <span><ClockIcon />{course.workloadHours + ' horas'}</span>}
                 <span><ModulesIcon />{course.modules.length ? `${course.modules.length} módulos` : 'Em breve'}</span>
               </div>
               {course.launchPrice && (
@@ -470,18 +526,18 @@ function App() {
                   href={appLink(`/estudar/${course.id}`)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label={`${routePath === '/' ? 'Ver' : 'Acessar'} curso ${course.title} (abre em nova aba)`}
+                  aria-label={`Acessar curso ${course.title} (abre em nova aba)`}
                 >
-                  {routePath === '/' ? 'Ver curso' : 'Acessar curso'} <ArrowIcon />
+                  Acessar curso <ArrowIcon />
                 </a>
               ) : (
                 <button
                   className="course-link"
                   type="button"
                   onClick={(event) => openModal(event, { type: 'course', course })}
-                  aria-label={`${routePath === '/' ? 'Ver' : course.modules.length ? 'Acessar' : 'Ver detalhes de'} curso ${course.title}`}
+                  aria-label={`Ver detalhes de ${course.title}`}
                 >
-                  {routePath === '/' ? 'Ver curso' : course.modules.length ? 'Acessar curso' : 'Em breve'} <ArrowIcon />
+                  Ver detalhes <ArrowIcon />
                 </button>
               )}
             </article>
@@ -502,24 +558,14 @@ function App() {
           </p>
         )}
 
-        {routePath === '/' && (
-          <section className="benefits-strip" id="como-funciona" aria-labelledby="how-it-works-title">
-            <h2 className="sr-only" id="how-it-works-title">Como funciona estudar na EDIVA</h2>
-            {benefits.map((benefit) => (
-              <div className={`benefit-item ${benefit.tone}`} key={benefit.title}>
-                <span className="benefit-symbol" aria-hidden="true">
-                  <img src={assetLink(benefit.image)} alt="" loading="lazy" decoding="async" />
-                </span>
-                <div>
-                  <h3>{benefit.title}</h3>
-                  <p>{benefit.description}</p>
-                </div>
-              </div>
-            ))}
-          </section>
-        )}
-
       </section>
+      )}
+
+      {routePath === '/' && (
+        <>
+          <CourseCategories courses={courses} />
+          <div className="home-pricing"><LaunchPricing /></div>
+        </>
       )}
 
       {routePath === '/sobre-a-ediva' && <AboutPage />}
@@ -528,13 +574,13 @@ function App() {
       <section className="about-section" id="sobre" aria-labelledby="about-title">
         <div className="about-copy">
           <p className="section-eyebrow">SOBRE A EDIVA</p>
-          <h1 id="about-title">Aprender pode abrir novos caminhos.</h1>
+          <h2 id="about-title">Aprender pode abrir novos caminhos.</h2>
           <p>
             A EDIVA é uma escola digital de cursos livres. Reunimos áreas de estudo
             para quem quer desenvolver habilidades pessoais e profissionais com
             conteúdo online, prático e acessível.
           </p>
-          <a className="button button-primary" href="#cursos">Conheça os cursos <ArrowIcon /></a>
+          <a className="button button-primary" href={appLink('/sobre-a-ediva')}>Conheça a EDIVA <ArrowIcon /></a>
         </div>
         <div className="about-highlight">
           <img src={assetLink('/1792417161847.webp')} alt="" loading="lazy" decoding="async" />
@@ -546,9 +592,8 @@ function App() {
       {routePath === '/como-funciona' && (
       <section className="how-page" aria-labelledby="how-title">
         <div className="how-page-heading">
-          <p className="section-eyebrow">APRENDIZADO DIGITAL</p>
           <h1 id="how-title">Como funciona estudar na EDIVA?</h1>
-          <p>Escolha um curso, abra os módulos em PDF e estude no seu ritmo, pelo dispositivo que preferir.</p>
+          <p>Você pode estudar pelo celular, tablet ou computador e acompanhar seu progresso na área do aluno.</p>
         </div>
         <section className="benefits-strip how-benefits" aria-label="Vantagens de estudar na EDIVA">
           {benefits.map((benefit) => (
@@ -565,19 +610,19 @@ function App() {
         </section>
         <div className="how-steps">
           <article>
-            <span>01</span>
+            <span aria-hidden="true">1</span>
             <h2>Escolha seu curso</h2>
-            <p>Veja as opções disponíveis e selecione a área que combina com seus objetivos.</p>
+            <p>Encontre um curso no catálogo e entre na sua conta para começar.</p>
           </article>
           <article>
-            <span>02</span>
-            <h2>Acesse os módulos</h2>
-            <p>Abra os PDFs no navegador ou baixe os materiais para consultar depois.</p>
+            <span aria-hidden="true">2</span>
+            <h2>Estude módulo por módulo</h2>
+            <p>Leia a apostila e assista à videoaula quando disponível. Ao concluir o módulo, avance para o próximo.</p>
           </article>
           <article>
-            <span>03</span>
-            <h2>Aprenda no seu ritmo</h2>
-            <p>Estude pelos módulos do curso usando computador, tablet ou celular.</p>
+            <span aria-hidden="true">3</span>
+            <h2>Faça a avaliação final</h2>
+            <p>Responda ao questionário depois de concluir os módulos. Com a aprovação, seu certificado fica disponível.</p>
           </article>
         </div>
         <a className="button button-primary how-courses-link" href={appLink('/cursos')}>Explorar cursos <ArrowIcon /></a>
@@ -587,15 +632,13 @@ function App() {
       {routePath === '/blog' && (
       <section className="how-page blog-page" aria-labelledby="blog-title">
         <div className="how-page-heading">
-          <p className="section-eyebrow">BLOG EDIVA</p>
-          <h1 id="blog-title">Conteúdos para aprender e crescer.</h1>
-          <p>Em breve, você encontrará aqui dicas, ideias e novidades para apoiar seus próximos passos.</p>
+          <h1 id="blog-title">Blog da EDIVA</h1>
+          <p>Em breve, você encontrará aqui dicas de estudo e novidades sobre os cursos.</p>
         </div>
         <article className="blog-coming-soon">
-          <span aria-hidden="true">✦</span>
           <div>
-            <h2>Estamos preparando novidades</h2>
-            <p>Enquanto isso, explore nossos cursos e comece a desenvolver novas habilidades no seu ritmo.</p>
+            <h2>Encontre seu próximo curso</h2>
+            <p>Explore as áreas de conhecimento e escolha por onde começar.</p>
           </div>
           <a className="button button-primary" href={appLink('/cursos')}>Explorar cursos <ArrowIcon /></a>
         </article>
@@ -605,9 +648,10 @@ function App() {
       {(routePath === '/' || routePath === '/contato') && (
       <section className={`contact-section${routePath === '/contato' ? ' page-contact' : ''}`} id="contato" aria-labelledby="contact-title">
         <div>
-          <p className="section-eyebrow">FALE COM A EDIVA</p>
-          <h1 id="contact-title">Fale com a nossa equipe.</h1>
-          <p>Envie sua dúvida sobre os cursos para o e-mail oficial da EDIVA.</p>
+          {routePath === '/contato'
+            ? <h1 id="contact-title">Fale com a nossa equipe</h1>
+            : <h2 id="contact-title">Fale com a nossa equipe</h2>}
+          <p>Envie suas dúvidas sobre cursos, inscrições e certificados por e-mail.</p>
         </div>
         <a className="button button-primary contact-link" href={`mailto:${contactEmail}`}>
           {contactEmail}
@@ -623,6 +667,7 @@ function App() {
         </section>
       )}
 
+      </main>
       <footer className="site-footer">
         <a className="footer-brand" href={appLink('/')} aria-label="EDIVA, voltar ao início">
           <img src={assetLink(logoImage)} alt="" />
@@ -630,6 +675,7 @@ function App() {
         </a>
         <nav aria-label="Navegação do rodapé">
           <a href={appLink('/cursos')}>Cursos</a>
+          <a href={appLink('/#categorias')}>Categorias</a>
           <a href={appLink('/sobre-a-ediva')}>Sobre a EDIVA</a>
           <a href={appLink('/como-funciona')}>Como funciona</a>
           <a href={appLink('/blog')}>Blog</a>
@@ -709,7 +755,7 @@ function App() {
           </section>
         </div>
       ), document.body)}
-    </main>
+    </div>
   )
 }
 

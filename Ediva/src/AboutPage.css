@@ -1,367 +1,192 @@
 .ediva-about {
-  width: min(calc(100% - 64px), 1160px);
+  width: min(calc(100% - 48px), 1200px);
   margin: 0 auto;
-  padding: 64px 0 72px;
-  color: #27115f;
-}
-
-.ediva-about .section-eyebrow {
-  margin: 0 0 14px;
-  color: #7622a5;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-}
-
-.ediva-about h1,
-.ediva-about h2,
-.ediva-about h3,
-.ediva-about p {
-  margin-top: 0;
-}
-
-.ediva-about h2 {
-  margin-bottom: 18px;
-  color: #260b67;
-  font-size: clamp(27px, 3vw, 36px);
-  font-weight: 800;
-  letter-spacing: -1px;
-  line-height: 1.18;
-  text-wrap: balance;
-}
-
-.ediva-about p {
-  margin-bottom: 18px;
-  color: #51466b;
-  font-size: 16px;
-  line-height: 1.75;
-}
-
-.ediva-about p:last-child {
-  margin-bottom: 0;
+  padding: clamp(24px, 5vw, 56px) 0 64px;
+  color: #260b52;
 }
 
 .ediva-about-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, .95fr);
   align-items: center;
-  gap: clamp(32px, 5vw, 72px);
-  padding-bottom: 64px;
+  gap: clamp(24px, 4vw, 52px);
+  padding: clamp(22px, 4vw, 46px);
+  border: 1px solid #eadcf8;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 100% 0%, #ffdded 0, transparent 53%),
+    linear-gradient(142deg, #fcf9ff 30%, #f0e6fd 100%);
+}
+
+.ediva-about .section-eyebrow {
+  margin: 0 0 12px;
+  color: #6a199d;
+  font-size: .8125rem;
+  font-weight: 800;
+  letter-spacing: .08em;
 }
 
 .ediva-about-intro h1 {
-  margin-bottom: 24px;
-  color: #210765;
-  font-size: clamp(40px, 4.6vw, 66px);
+  margin: 0 0 16px;
+  color: #2b085b;
+  font-size: clamp(2.25rem, 4.8vw, 4rem);
   font-weight: 850;
-  letter-spacing: -2.5px;
-  line-height: 1.05;
+  letter-spacing: -.055em;
+  line-height: 1.04;
+  text-wrap: balance;
 }
 
 .ediva-about-intro h1 span {
-  display: block;
-  color: #7819c4;
+  color: #a50865;
 }
 
-.ediva-about-intro > p:not(.section-eyebrow) {
-  max-width: 560px;
-  font-size: 17px;
-  line-height: 1.8;
+.ediva-about p {
+  margin: 0;
+  color: #49395e;
+  font-size: 1rem;
+  line-height: 1.65;
 }
 
 .ediva-about-actions {
-  margin-top: 28px;
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
 }
 
 .ediva-about .button {
-  min-height: 48px;
-  padding: 12px 20px;
+  min-height: 46px;
+  max-width: 100%;
+  padding-inline: 16px;
   white-space: normal;
-  line-height: 1.4;
-}
-
-.ediva-about .button svg {
-  width: 20px;
-  height: 20px;
-  flex: 0 0 auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  text-align: center;
+  line-height: 1.35;
 }
 
 .ediva-about-visual {
-  position: relative;
-  isolation: isolate;
   overflow: hidden;
-  padding: clamp(26px, 3vw, 40px);
-  border-radius: 28px;
-  background: linear-gradient(140deg, #321078, #5717a3);
-}
-
-.ediva-about-visual::before,
-.ediva-about-visual::after {
-  position: absolute;
-  z-index: -1;
-  width: 310px;
-  height: 310px;
-  right: -200px;
-  bottom: -70px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 50%;
-  content: '';
-}
-
-.ediva-about-visual::after {
-  width: 420px;
-  height: 420px;
-  right: -255px;
-  bottom: -125px;
+  aspect-ratio: 1.7;
+  min-width: 0;
+  border-radius: 18px;
+  background: #efddfc;
+  box-shadow: 0 10px 28px #42127920;
 }
 
 .ediva-about-visual img {
-  width: 86px;
-  height: 86px;
-  margin-bottom: 24px;
-  object-fit: contain;
-  border-radius: 20px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
 }
 
-.ediva-about-visual .ediva-about-visual-kicker {
-  margin-bottom: 12px;
-  color: #e7d5ff;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.3px;
-}
-
-.ediva-about-visual .ediva-about-visual-title {
-  max-width: 18ch;
-  margin-bottom: 24px;
-  color: #fff;
-  font-size: clamp(26px, 2.4vw, 34px);
-  font-weight: 750;
-  letter-spacing: -0.8px;
-  line-height: 1.2;
-}
-
-.ediva-about-visual ul {
-  margin: 0;
-  padding: 20px 0 0;
+.ediva-about-overview {
   display: grid;
-  gap: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
-  list-style: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
 }
 
-.ediva-about-visual li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #f5edff;
-  font-size: 14px;
-}
-
-.ediva-about-visual li::before {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: #f4a4d2;
-  content: '';
+.ediva-about-mission,
+.ediva-about-audience,
+.ediva-about-commitment,
+.ediva-about-method-list li {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid #e9ddf5;
+  border-radius: 16px;
+  background: #fff;
 }
 
 .ediva-about-mission {
-  padding: clamp(28px, 4vw, 48px);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
-  gap: clamp(28px, 5vw, 64px);
-  border: 1px solid #e9dff7;
-  border-radius: 24px;
-  background: #f7f2ff;
+  border-top: 4px solid #7020b2;
 }
 
-.ediva-about-story {
-  padding-left: 30px;
-  border-left: 2px solid #d4b9f2;
+.ediva-about-audience {
+  border-top: 4px solid #c30e70;
+}
+
+.ediva-about h2 {
+  margin: 0 0 10px;
+  color: #2b085b;
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+  text-wrap: balance;
 }
 
 .ediva-about-method {
-  padding: 64px 0;
+  margin-top: clamp(30px, 5vw, 48px);
 }
 
-.ediva-about-section-heading {
-  max-width: 760px;
+.ediva-about-method > h2 {
+  margin-bottom: 16px;
+  font-size: clamp(1.65rem, 3.5vw, 2.15rem);
 }
 
 .ediva-about-method-list {
-  margin: 32px 0 0;
-  padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 30px;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
 .ediva-about-method-list li {
-  padding-top: 22px;
-  border-top: 2px solid #e9dff7;
+  padding: clamp(16px, 2.5vw, 22px);
+  box-shadow: 0 3px 14px #4212790b;
 }
 
-.ediva-about-method-list li > span {
-  margin-bottom: 14px;
-  display: inline-block;
-  color: #8421b6;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 1px;
+.ediva-about-method-list img {
+  display: block;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 12px;
+  border-radius: 14px;
 }
 
 .ediva-about-method-list h3 {
-  margin-bottom: 10px;
-  color: #2b116d;
-  font-size: 20px;
-  letter-spacing: -0.4px;
+  margin: 0 0 6px;
+  color: #320b63;
+  font-size: 1.125rem;
+  line-height: 1.3;
 }
 
-.ediva-about .ediva-about-method-note {
-  max-width: 760px;
-  margin: 28px 0 0;
-  padding-left: 18px;
-  border-left: 3px solid #d4b9f2;
-}
-
-.ediva-about-details {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-}
-
-.ediva-about-detail {
-  min-width: 0;
-  padding: clamp(24px, 3vw, 36px);
-  border: 1px solid #e9e1f5;
-  border-radius: 20px;
-  background: #fff;
-}
-
-.ediva-about-detail:last-child {
-  background: #faf8fd;
-}
-
-.ediva-about-detail h2 {
-  font-size: clamp(25px, 2.5vw, 30px);
-}
-
-.ediva-about-cta {
-  margin-top: 56px;
-  padding: 36px 0 0;
+.ediva-about-commitment {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 28px;
-  border-top: 1px solid #e9e1f5;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  margin-top: 24px;
+  background: #f7f1fe;
 }
 
-.ediva-about-cta h2 {
-  max-width: 650px;
-  margin-bottom: 0;
-  font-size: clamp(26px, 2.6vw, 34px);
+.ediva-about-commitment > div {
+  flex: 1 1 380px;
 }
 
-.ediva-about-cta .button {
-  flex: 0 0 auto;
-}
-
-@media (max-width: 900px) {
-  .ediva-about-hero {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
-    gap: 28px;
-  }
-
-  .ediva-about-mission {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ediva-about-story {
-    padding: 22px 0 0;
-    border-top: 1px solid #d4b9f2;
-    border-left: 0;
-  }
-
-  .ediva-about-method-list {
-    gap: 20px;
-  }
-
-  .ediva-about-cta {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-
-@media (max-width: 700px) {
+@media (max-width: 780px) {
   .ediva-about {
-    width: min(calc(100% - 36px), 560px);
-    padding: 36px 0 44px;
+    width: calc(100% - 28px);
+    padding-bottom: 44px;
+  }
+
+  .ediva-about-hero,
+  .ediva-about-overview,
+  .ediva-about-method-list {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .ediva-about-hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 30px;
-    padding-bottom: 36px;
-  }
-
-  .ediva-about-intro h1 {
-    font-size: clamp(36px, 9.5vw, 52px);
-    letter-spacing: -1.8px;
-  }
-
-  .ediva-about-intro > p:not(.section-eyebrow) {
-    font-size: 16px;
+    gap: 18px;
+    border-radius: 18px;
   }
 
   .ediva-about-visual {
-    border-radius: 22px;
-  }
-
-  .ediva-about-visual img {
-    width: 70px;
-    height: 70px;
-    margin-bottom: 20px;
-  }
-
-  .ediva-about-mission {
-    padding: 24px;
-    border-radius: 20px;
-  }
-
-  .ediva-about-method {
-    padding: 40px 0;
-  }
-
-  .ediva-about-method-list {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-
-  .ediva-about-method-list li {
-    padding-top: 18px;
-  }
-
-  .ediva-about-details {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  .ediva-about-cta {
-    margin-top: 36px;
-    padding-top: 28px;
-    gap: 22px;
+    border-radius: 12px;
   }
 }

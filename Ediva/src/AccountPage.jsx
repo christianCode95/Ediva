@@ -4,7 +4,7 @@ import { courseCatalog } from '../shared/course-catalog.js'
 import './AccountPage.css'
 
 const supportEmail = 'edivacursos@gmail.com'
-const brandImage = assetLink('/1792417085611.webp')
+const brandImage = assetLink('/favicon.png')
 const learningCourses = courseCatalog.filter((course) => course.id && course.moduleTitles?.length)
 const learningCoursePaths = new Set(learningCourses.map((course) => '/estudar/' + course.id))
 
@@ -20,29 +20,27 @@ function AccountBrand() {
   )
 }
 
-function AccountFrame({ children }) {
+function AccountFrame({ children, dashboard = false }) {
   return (
     <main className="account-page">
-      <div className="account-frame">
-        <section className="account-promo" aria-label="Conheça a EDIVA">
+      <div className={`account-frame${dashboard ? ' account-frame--dashboard' : ''}`}>
+        <header className="account-frame-header">
           <AccountBrand />
-          <div className="account-promo-copy">
-            <span>EDUCAÇÃO QUE ABRE CAMINHOS</span>
-            <h1>Aprenda no seu ritmo. Transforme o seu futuro.</h1>
+          <a className="account-home-link" href={appLink('/')}>Voltar ao site</a>
+        </header>
+        {!dashboard && (
+          <div className="account-promo">
+            <p className="account-promo-title"><span>Aprenda.</span><span>Pratique.</span><span>Transforme.</span></p>
             <p>Cursos online, práticos e acessíveis para desenvolver novas habilidades.</p>
           </div>
-          <img className="account-promo-image" src={assetLink('/1792417161847.webp')} alt="Materiais de estudo da EDIVA" />
-          <a className="account-home-link" href={appLink('/')}>← Voltar para o site</a>
-        </section>
+        )}
 
         <section className="account-card" aria-labelledby="account-title">
-          <div className="account-card-mobile-brand"><AccountBrand /></div>
           {children}
           <p className="account-privacy-note">
             Seus dados são usados para manter sua conta. Leia a{' '}
             <a href={appLink('/privacidade')}>Política de Privacidade</a>.
           </p>
-          <a className="account-mobile-home-link" href={appLink('/')}>← Voltar para o site</a>
         </section>
       </div>
     </main>
@@ -96,8 +94,7 @@ export default function AccountPage({ mode }) {
 
   return (
     <AccountFrame>
-      <p className="account-eyebrow">{isSignup ? 'COMECE SUA JORNADA' : 'BEM-VINDA(O) DE VOLTA'}</p>
-      <h2 id="account-title">{isSignup ? 'Crie sua conta' : 'Entre na sua conta'}</h2>
+      <h1 id="account-title">{isSignup ? 'Crie sua conta' : 'Entre na sua conta'}</h1>
       <p className="account-description">
         {isSignup
           ? 'Crie seu acesso para acompanhar sua jornada de aprendizagem. Você pode usar um e-mail fictício, como teste@exemplo.com.'
@@ -230,35 +227,39 @@ export function AccountHome() {
   }
 
   return (
-    <AccountFrame>
-      <p className="account-eyebrow">ÁREA DO ALUNO</p>
-      <h2 id="account-title">{loading ? 'Abrindo sua conta…' : `Olá, ${user?.name || 'estudante'}!`}</h2>
+    <AccountFrame dashboard>
+      <h1 id="account-title">{loading ? 'Abrindo sua conta…' : `Olá, ${user?.name || 'estudante'}!`}</h1>
       {error && <p className="account-error" role="alert">{error}</p>}
       {user && (
         <>
-          <p className="account-description">Sua conta está ativa e pronta para acompanhar seus próximos passos.</p>
-          <div className="account-profile">
-            <span>Nome</span><strong>{user.name}</strong>
-            <span>E-mail</span><strong>{user.email}</strong>
+          <div className="account-profile-row">
+            <dl className="account-profile">
+              <div><dt>Nome</dt><dd>{user.name}</dd></div>
+              <div><dt>E-mail</dt><dd>{user.email}</dd></div>
+            </dl>
+            <button className="account-signout" disabled={signingOut} onClick={handleSignOut} type="button">
+              {signingOut ? 'Saindo…' : 'Sair da conta'}
+            </button>
           </div>
-          <div className="account-empty-state">
-            <strong>Escolha um curso para acompanhar</strong>
-            <p>Seu progresso fica salvo na conta. Escolha um curso e conclua os módulos pelo PDF ou pelas videoaulas disponíveis.</p>
+          <section className="account-course-panel" aria-labelledby="account-courses-title">
+            <h2 id="account-courses-title">Escolha um curso</h2>
+            <p>Inicie um curso ou continue de onde parou. Seu progresso fica salvo na sua conta.</p>
             <div className="account-course-links">
               {learningCourses.map((course) => (
                 <a href={appLink('/estudar/' + course.id)} key={course.id}>
-                  <strong>{course.title}</strong>
-                  <span>{course.moduleTitles.length} módulos · {course.hasAssessment
-                    ? 'questionário final · certificado'
-                    : 'progresso salvo'}</span>
+                  <img src={assetLink(course.image)} alt="" width="46" height="46" loading="lazy" />
+                  <span>
+                    <strong>{course.title}</strong>
+                    <small>
+                      {course.workloadHours ? `${course.workloadHours} horas · ` : ''}
+                      {course.moduleTitles.length} módulos
+                    </small>
+                  </span>
                 </a>
               ))}
             </div>
             <a className="button button-primary" href={appLink('/cursos')}>Conhecer todos os cursos</a>
-          </div>
-          <button className="account-signout" disabled={signingOut} onClick={handleSignOut} type="button">
-            {signingOut ? 'Saindo…' : 'Sair da conta'}
-          </button>
+          </section>
         </>
       )}
       {!loading && !user && !error && <p className="account-description">Redirecionando para a entrada…</p>}
