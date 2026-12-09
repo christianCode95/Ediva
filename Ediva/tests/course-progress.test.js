@@ -165,23 +165,25 @@ test('Primeiro Emprego saves progress and certifies a perfect assessment', { tim
     assert.deepEqual((await request(coursePath)).body.progress.completedModules, [])
   })
 
-  await t.test('rejects unseen PDF pages and unwatched video segments', async () => {
+  await t.test('requires every PDF page and reaching the end of the video', async () => {
     const evidence = studyEvidence(courseId, 1)
-    const duration = evidence.videoRanges[0][1]
+    const duration = evidence.videoEndPosition
     assert.equal((await complete(1, { body: {} })).status, 409)
     assert.equal((await complete(1, { body: { ...evidence, pdfPages: evidence.pdfPages.slice(1) } })).status, 409)
-    assert.equal((await complete(1, { body: { ...evidence, videoRanges: [] } })).status, 409)
-    assert.equal((await complete(1, { body: {
-      ...evidence,
-      videoRanges: [[0, duration / 3], [duration * 2 / 3, duration]],
-    } })).status, 409)
+    assert.equal((await complete(1, { body: { pdfPages: evidence.pdfPages } })).status, 409)
+    assert.equal((await complete(1, { body: { ...evidence, videoEndPosition: duration / 2 } })).status, 409)
+    assert.equal((await complete(1, { body: { ...evidence, videoEndPosition: duration * 2 } })).status, 409)
     assert.deepEqual((await request(coursePath)).body.progress.completedModules, [])
   })
 
-  await t.test('saves modules in sequence and unlocks grading after the fifth completion', async () => {
+  await t.test('accepts a video seek to the end and unlocks grading after sequential completion', async () => {
     assert.equal((await complete(5)).status, 409)
     for (const number of allModules) {
-      const result = await complete(number)
+      const { pdfPages, videoEndPosition } = studyEvidence(courseId, number)
+      const body = number === 1
+        ? { pdfPages, videoRanges: [[videoEndPosition / 2, videoEndPosition]] }
+        : { pdfPages, videoEndPosition }
+      const result = await complete(number, { body })
       assert.equal(result.status, 200, 'module ' + number)
       assert.deepEqual(result.body.completedModules, allModules.slice(0, number))
       if (number < 5) assert.equal(result.body.modulesCompletedAt, null)

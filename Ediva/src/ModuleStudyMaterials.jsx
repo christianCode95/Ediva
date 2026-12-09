@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { isVideoComplete, mergeVideoRanges, nextUnwatchedTime } from '../shared/study-evidence.js'
+import { hasReachedVideoEnd } from '../shared/study-evidence.js'
 
 const PdfLessonReader = lazy(() => import('./PdfLessonReader.jsx'))
 
-const emptyEvidence = { pdfPages: [], videoRanges: [] }
+const emptyEvidence = { pdfPages: [], videoEndPosition: null }
 
-function loadEvidence(storageKey, pdfPageCount) {
+function loadEvidence(storageKey, pdfPageCount, videoDuration) {
   if (!storageKey) return emptyEvidence
   try {
     const saved = JSON.parse(window.localStorage.getItem(storageKey))
@@ -13,10 +13,7 @@ function loadEvidence(storageKey, pdfPageCount) {
       pdfPages: Array.isArray(saved?.pdfPages)
         ? [...new Set(saved.pdfPages.filter(page => Number.isInteger(page) && page > 0 && page <= pdfPageCount))]
         : [],
-      videoRanges: Array.isArray(saved?.videoRanges)
-        ? mergeVideoRanges(saved.videoRanges.filter(range => Array.isArray(range)
-          && range.length === 2 && range.every(Number.isFinite) && range[0] >= 0 && range[1] > range[0]))
-        : [],
+      videoEndPosition: hasReachedVideoEnd(saved, videoDuration) ? videoDuration : null,
     }
   } catch {
     return emptyEvidence
@@ -43,10 +40,8 @@ export default function ModuleStudyMaterials({
   const storageKey = studentId && studyRequirements
     ? 'ediva-study-v1:' + JSON.stringify([studentId, courseId, module.number, module.url, module.videoUrl, pdfPageCount, videoDuration])
     : null
-  const [evidence, setEvidence] = useState(() => loadEvidence(storageKey, pdfPageCount))
+  const [evidence, setEvidence] = useState(() => loadEvidence(storageKey, pdfPageCount, videoDuration))
   const [videoFailed, setVideoFailed] = useState(false)
-  const [videoPaused, setVideoPaused] = useState(true)
-  const [videoEnded, setVideoEnded] = useState(false)
   const videoRef = useRef(null)
   const pdfButtonRef = useRef(null)
   const videoButtonRef = useRef(null)
@@ -59,10 +54,7 @@ export default function ModuleStudyMaterials({
     ? Array.from({ length: pdfPageCount }, (_, index) => index + 1).find(page => !evidence.pdfPages.includes(page))
     : undefined
   const pdfDone = firstUnreadPage === undefined
-  const videoDone = videoDuration === null || isVideoComplete(evidence.videoRanges, videoDuration)
-  const resumeTime = tracking && videoPaused && evidence.videoRanges.length > 0 && !videoDone
-    ? nextUnwatchedTime(evidence.videoRanges, videoDuration)
-    : null
+  const videoDone = videoDuration === null || hasReachedVideoEnd(evidence, videoDuration)
 
   useEffect(() => {
     if (method !== 'video') videoRef.current?.pause()
@@ -85,17 +77,12 @@ export default function ModuleStudyMaterials({
     })
   }, [pdfPageCount, tracking])
 
-  function recordVideo(video) {
-    if (!tracking || videoDuration === null) return
-    const played = video.played
-    const ranges = Array.from({ length: played.length }, (_, index) => [played.start(index), played.end(index)])
-    setEvidence((current) => {
-      const videoRanges = mergeVideoRanges([...current.videoRanges, ...ranges])
-      if (videoRanges.length === current.videoRanges.length && videoRanges.every(([start, end], index) => (
-        start === current.videoRanges[index][0] && end === current.videoRanges[index][1]
-      ))) return current
-      return { ...current, videoRanges }
-    })
+  function recordVideoEnd(video) {
+    if (!tracking || videoDone) return
+    const progress = { videoEndPosition: video.currentTime }
+    if (hasReachedVideoEnd(progress, videoDuration)) {
+      setEvidence(current => ({ ...current, ...progress }))
+    }
   }
 
   function selectMaterial(nextMethod) {
@@ -109,13 +96,6 @@ export default function ModuleStudyMaterials({
   function switchMaterial(nextMethod, control) {
     selectMaterial(nextMethod)
     control.current?.focus()
-  }
-
-  function resumeVideo() {
-    const video = videoRef.current
-    if (!video || resumeTime === null) return
-    video.currentTime = resumeTime
-    void video.play().catch(() => {})
   }
 
   const continuation = onContinue && (isCompleted || (tracking && pdfDone && videoDone)) && (
@@ -191,7 +171,7 @@ export default function ModuleStudyMaterials({
                 {tracking && pdfDone && !videoDone && module.videoUrl && (
                   <div className="learning-study-completion">
                     <button className="learning-button" type="button" onClick={() => switchMaterial('video', videoButtonRef)}>
-                      Assistir à videoaula
+                      Abrir videoaula
                     </button>
                   </div>
                 )}
@@ -212,19 +192,9 @@ export default function ModuleStudyMaterials({
             aria-label={'Videoaula do módulo ' + moduleLabel + ' — ' + module.title}
             controls
             muted={false}
-            onPlay={() => {
-              setVideoPaused(false)
-              setVideoEnded(false)
-            }}
-            onPause={(event) => {
-              setVideoPaused(true)
-              recordVideo(event.currentTarget)
-            }}
-            onTimeUpdate={(event) => recordVideo(event.currentTarget)}
+            onSeeked={(event) => recordVideoEnd(event.currentTarget)}
             onEnded={(event) => {
-              setVideoPaused(true)
-              setVideoEnded(true)
-              recordVideo(event.currentTarget)
+              recordVideoEnd(event.currentTarget)
               if (document.fullscreenElement === event.currentTarget) {
                 document.exitFullscreen().catch(() => {})
               }
@@ -244,14 +214,9 @@ export default function ModuleStudyMaterials({
             </p>
           )}
           {tracking && !videoDone && !videoFailed && (
-            <div className="learning-study-completion">
-              <p className="learning-study-help" role="status">
-                {videoEnded ? 'Ainda há trechos da videoaula para assistir.' : 'Assista a toda a videoaula para avançar.'}
-              </p>
-              {resumeTime !== null && (
-                <button className="learning-button" type="button" onClick={resumeVideo}>Retomar trecho pendente</button>
-              )}
-            </div>
+            <p className="learning-study-help">
+              Você pode pular trechos pela barra do vídeo. Chegue ao fim para concluir a videoaula.
+            </p>
           )}
           {tracking && videoDone && !pdfDone && module.url && (
             <div className="learning-study-completion">

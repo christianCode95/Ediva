@@ -12,7 +12,7 @@ import { courseQuizzes } from './course-quizzes.js'
 import { loadCourseAnswerKeys } from './course-answer-keys.js'
 import { learningCourses } from './course-catalog.js'
 import { canUseCertificateTemplate, createCertificatePdf } from './certificate-pdf.js'
-import { hasReadAllPages, isVideoComplete } from '../shared/study-evidence.js'
+import { hasReadAllPages, hasReachedVideoEnd } from '../shared/study-evidence.js'
 
 const serverDirectory = dirname(fileURLToPath(import.meta.url))
 const appDirectory = resolve(serverDirectory, '..')
@@ -173,8 +173,8 @@ const finishCourseModule = database.transaction((userId, courseId, course, modul
   if (!hasReadAllPages(evidence?.pdfPages, requirements.pdfPages)) {
     return { status: 409, body: { error: 'Passe por todas as páginas do PDF para concluir o módulo.' } }
   }
-  if (requirements.videoDuration !== null && !isVideoComplete(evidence?.videoRanges, requirements.videoDuration)) {
-    return { status: 409, body: { error: 'Assista à videoaula inteira para concluir o módulo.' } }
+  if (requirements.videoDuration !== null && !hasReachedVideoEnd(evidence, requirements.videoDuration)) {
+    return { status: 409, body: { error: 'Chegue ao fim da videoaula para concluir o módulo. Você pode avançar pela barra do vídeo.' } }
   }
   completeCourseModule.run(userId, courseId, module.number, Date.now())
   return { status: 200, body: moduleProgress(course, listCourseModuleProgress.all(userId, courseId)) }

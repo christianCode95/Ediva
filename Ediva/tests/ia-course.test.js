@@ -151,7 +151,7 @@ test('IA unlocks its assessment after five modules, supports review and persists
 
   await t.test('requires sequential completion of all five modules before the assessment', async () => {
     assert.equal((await complete(5)).status, 409)
-    assert.deepEqual(studyEvidence(courseId, 3).videoRanges, [], 'Module 3 has no video available')
+    assert.equal(studyEvidence(courseId, 3).videoEndPosition, null, 'Module 3 has no video available')
     assert.equal((await assess(expectedAnswers)).status, 409)
     assert.equal((await complete(0)).status, 400)
     assert.equal((await complete(6)).status, 400)

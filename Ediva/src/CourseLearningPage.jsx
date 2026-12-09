@@ -285,7 +285,7 @@ export default function CourseLearningPage({ course }) {
   return (
     <CourseStudyLayout
       course={course}
-      intro="Estude na ordem dos módulos. Passe por todas as páginas do PDF e assista à videoaula inteira, quando disponível, para liberar o botão Próximo módulo."
+      intro="Estude na ordem dos módulos. Para avançar, passe por todas as páginas do PDF e chegue ao fim da videoaula, quando disponível. Você pode pular trechos pela barra do vídeo."
     >
         <section className="learning-progress learning-progress--overview" aria-labelledby="progress-heading">
           <div className="learning-progress-summary">

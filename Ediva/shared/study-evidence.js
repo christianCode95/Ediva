@@ -1,40 +1,15 @@
-const playbackTolerance = 0.35
+export function hasReachedVideoEnd(evidence, duration) {
+  if (!Number.isFinite(duration) || duration <= 0) return false
 
-export function mergeVideoRanges(ranges) {
-  if (!Array.isArray(ranges)) return []
-  const ordered = ranges
-    .filter((range) => Array.isArray(range) && range.length === 2
-      && Number.isFinite(range[0]) && Number.isFinite(range[1])
-      && range[0] >= 0 && range[1] > range[0])
-    .sort((first, second) => first[0] - second[0])
-  const merged = []
-  for (const [start, end] of ordered) {
-    const previous = merged.at(-1)
-    if (previous && start <= previous[1]) previous[1] = Math.max(previous[1], end)
-    else merged.push([start, end])
-  }
-  return merged
-}
+  const tolerance = Math.min(0.35, duration / 10)
+  const isAtEnd = position => Number.isFinite(position) && Math.abs(duration - position) <= tolerance
+  if (isAtEnd(evidence?.videoEndPosition)) return true
 
-export function nextUnwatchedTime(ranges, duration) {
-  if (!Number.isFinite(duration) || duration <= 0) return 0
-  let end = 0
-  let missed = 0
-  let firstGap = null
-  for (const range of mergeVideoRanges(ranges)) {
-    const start = Math.min(range[0], duration)
-    if (start > end) {
-      firstGap ??= end
-      missed += start - end
-    }
-    end = Math.min(range[1], duration)
-  }
-  missed += duration - end
-  return missed <= Math.min(playbackTolerance, duration / 10) ? null : firstGap ?? end
-}
-
-export function isVideoComplete(ranges, duration) {
-  return nextUnwatchedTime(ranges, duration) === null
+  // Read progress saved by the earlier player, which stored playback intervals.
+  return Array.isArray(evidence?.videoRanges) && evidence.videoRanges.some(range => (
+    Array.isArray(range) && range.length === 2 && Number.isFinite(range[0])
+    && range[0] >= 0 && range[0] < range[1] && isAtEnd(range[1])
+  ))
 }
 
 export function hasReadAllPages(pages, total) {

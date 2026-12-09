@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hasReadAllPages, isVideoComplete, mergeVideoRanges, nextUnwatchedTime } from '../shared/study-evidence.js'
+import { hasReachedVideoEnd, hasReadAllPages } from '../shared/study-evidence.js'
 
 test('PDF evidence counts distinct pages within the document', () => {
   assert.equal(hasReadAllPages([3, 1, 2], 3), true)
@@ -9,11 +9,19 @@ test('PDF evidence counts distinct pages within the document', () => {
   assert.equal(hasReadAllPages([1, 2, 4], 3), false)
 })
 
-test('video evidence merges overlapping playback and detects skipped sections', () => {
-  assert.deepEqual(mergeVideoRanges([[5, 8], [0, 3], [2, 5]]), [[0, 8]])
-  assert.equal(isVideoComplete([[0, 4], [3, 8]], 8), true)
-  assert.equal(isVideoComplete([[7, 8]], 8), false)
-  assert.equal(nextUnwatchedTime([[0, 2], [6, 8]], 8), 2)
-  assert.equal(isVideoComplete([[0, 2], [2.25, 5], [5.25, 8]], 8), false)
-  assert.equal(isVideoComplete([[0, 7.99]], 8), true)
+test('video evidence accepts reaching the end without recording earlier playback', () => {
+  assert.equal(hasReachedVideoEnd({ videoEndPosition: 8 }, 8), true)
+  assert.equal(hasReachedVideoEnd({ videoEndPosition: 7.99 }, 8), true)
+  assert.equal(hasReachedVideoEnd({}, 8), false)
+  for (const position of [null, '8', Infinity, NaN, -1, 7, 9]) {
+    assert.equal(hasReachedVideoEnd({ videoEndPosition: position }, 8), false)
+  }
+  assert.equal(hasReachedVideoEnd({ videoEndPosition: 0 }, 0), false)
+})
+
+test('saved video ranges remain valid when a recorded segment reaches the end', () => {
+  assert.equal(hasReachedVideoEnd({ videoRanges: [[0, 8]] }, 8), true)
+  assert.equal(hasReachedVideoEnd({ videoRanges: [[0, 2], [7, 8]] }, 8), true)
+  assert.equal(hasReachedVideoEnd({ videoRanges: [[0, 7]] }, 8), false)
+  assert.equal(hasReachedVideoEnd({ videoRanges: [[8, 8], [-1, 8], [9, 8]] }, 8), false)
 })
