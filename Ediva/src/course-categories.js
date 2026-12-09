@@ -31,8 +31,8 @@ export const courseCategories = [
     id: 'educacao-e-aprendizagem',
     title: 'Educação e Aprendizagem',
     tone: 'green',
-    courseIds: ['aprender-a-aprender'],
-    upcoming: ['Desenvolvimento Pessoal', 'Redação'],
+    courseIds: ['aprender-a-aprender', 'redacao-na-pratica', 'secretaria-escolar'],
+    upcoming: ['Desenvolvimento Pessoal'],
   },
   {
     id: 'financas-pessoais',

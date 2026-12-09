@@ -833,6 +833,8 @@
   margin: 4px 0 15px;
   color: #210765;
   font-size: clamp(23px, 4vw, 34px);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .learning-certificate h3 {
@@ -1008,7 +1010,7 @@
 
   .learning-header,
   .learning-content > :not(.learning-certificate-section),
-  .learning-certificate-section > button {
+  .learning-certificate-section > .learning-button {
     display: none !important;
   }
 

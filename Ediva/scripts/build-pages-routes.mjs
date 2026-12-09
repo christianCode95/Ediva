@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { courseCatalog } from '../shared/course-catalog.js'
 
 const outputDirectory = fileURLToPath(new URL('../dist-pages/', import.meta.url))
 const html = await readFile(join(outputDirectory, 'index.html'), 'utf8')
@@ -14,18 +15,9 @@ const routes = [
   'entrar',
   'cadastro',
   'conta',
-  'estudar/adm',
-  'estudar/rh',
-  'estudar/auxiliar-financeiro',
-  'estudar/primeiro-emprego',
-  'estudar/politica',
-  'estudar/aprender-a-aprender',
-  'estudar/psicologia-no-trabalho',
-  'estudar/inteligencia-artificial',
-  'estudar/atendimento-ao-cliente',
-  'estudar/marketing-digital',
-  'estudar/cultura-brasileira',
-  'estudar/empreendedorismo-e-mei',
+  ...courseCatalog
+    .filter(course => course.id && course.folder && course.moduleTitles.length)
+    .map(course => 'estudar/' + course.id),
 ]
 
 for (const route of routes) {

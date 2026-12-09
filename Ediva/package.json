@@ -17,9 +17,11 @@
     "preview": "cross-env NODE_ENV=development node server/index.js"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "1.1.1",
     "argon2": "^0.45.1",
     "better-sqlite3": "^12.11.1",
     "dotenv": "^17.4.2",
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "5.4.624",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"

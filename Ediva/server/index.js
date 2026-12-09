@@ -11,6 +11,7 @@ import { isIP } from 'node:net'
 import { courseQuizzes } from './course-quizzes.js'
 import { loadCourseAnswerKeys } from './course-answer-keys.js'
 import { learningCourses } from './course-catalog.js'
+import { canUseCertificateTemplate, createCertificatePdf } from './certificate-pdf.js'
 import { hasReadAllPages, isVideoComplete } from '../shared/study-evidence.js'
 
 const serverDirectory = dirname(fileURLToPath(import.meta.url))
@@ -142,6 +143,7 @@ const saveCourseAssessment = database.prepare(`
     failed_modules = excluded.failed_modules,
     completed_at = excluded.completed_at,
     certificate_id = excluded.certificate_id
+  WHERE course_assessment_results.completed_at IS NULL
 `)
 
 function moduleProgress(course, progressRows) {
@@ -508,7 +510,7 @@ const server = createServer(async (request, response) => {
       return
     }
 
-    const courseRoute = pathname.match(/^\/api\/courses\/([a-z]+(?:-[a-z]+)*)(?:\/modules\/(\d+)\/complete|\/assessment)?$/)
+    const courseRoute = pathname.match(/^\/api\/courses\/([a-z]+(?:-[a-z]+)*)(?:\/modules\/(\d+)\/complete|\/assessment|\/certificate)?$/)
     if (courseRoute) {
       const [, courseId, moduleNumberText] = courseRoute
       const course = Object.hasOwn(learningCourses, courseId) ? learningCourses[courseId] : null
@@ -524,6 +526,31 @@ const server = createServer(async (request, response) => {
       }
 
       const isAssessmentRoute = pathname.endsWith('/assessment')
+      if (pathname.endsWith('/certificate')) {
+        if (request.method !== 'GET') {
+          sendJson(response, 405, { error: 'Método não permitido.' }, { Allow: 'GET' })
+          return
+        }
+        const assessment = getCourseAssessment.get(user.id, courseId)
+        if (!assessment?.completed_at || !assessment.certificate_id) {
+          sendJson(response, 403, { error: 'Acerte todas as questões da avaliação para liberar o certificado.' })
+          return
+        }
+        if (!canUseCertificateTemplate(courseId, user.name)) {
+          sendJson(response, 404, { error: 'Use a opção de impressão na página do curso para salvar seu certificado.' })
+          return
+        }
+
+        const pdf = await createCertificatePdf(courseId, user.name, assessment)
+        response.writeHead(200, {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="ediva-certificado-${courseId}.pdf"`,
+          'Content-Length': pdf.byteLength,
+          'Cache-Control': 'private, no-store',
+        })
+        response.end(pdf)
+        return
+      }
       if (request.method === 'GET' && !moduleNumberText && !isAssessmentRoute) {
         const progress = listCourseModuleProgress.all(user.id, courseId)
         const assessment = course.hasAssessment ? getCourseAssessment.get(user.id, courseId) : null
@@ -534,6 +561,7 @@ const server = createServer(async (request, response) => {
             title: course.title,
             modules: course.modules,
             hasAssessment: course.hasAssessment,
+            certificatePdfAvailable: course.hasAssessment && canUseCertificateTemplate(courseId, user.name),
             questions: course.questions.map((question) => ({
               moduleNumber: question.moduleNumber,
               moduleTitle: question.moduleTitle,
@@ -627,7 +655,7 @@ const server = createServer(async (request, response) => {
       const completedAt = score === course.questions.length ? Date.now() : null
       const certificateId = completedAt ? randomUUID() : null
 
-      saveCourseAssessment.run(
+      const saved = saveCourseAssessment.run(
         user.id,
         courseId,
         score,
@@ -635,6 +663,10 @@ const server = createServer(async (request, response) => {
         completedAt,
         certificateId,
       )
+      if (saved.changes === 0) {
+        sendJson(response, 409, { error: 'Este curso já foi concluído e o certificado já está disponível.' })
+        return
+      }
       sendJson(response, 200, {
         passed: score === course.questions.length,
         score,

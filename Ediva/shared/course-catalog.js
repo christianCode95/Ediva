@@ -266,6 +266,43 @@ export const courseCatalog = [
     ]
   },
   {
+    "id": "redacao-na-pratica",
+    "workloadHours": 20,
+    "hasAssessment": false,
+    "title": "Redação na Prática",
+    "description": "Planeje, escreva e revise textos para o Enem e para o trabalho.",
+    "category": "redação escrita português enem trabalho",
+    "folder": "REDAÇÃO",
+    "moduleTitles": [
+      "Fundamentos da boa escrita",
+      "O texto dissertativo-argumentativo",
+      "Redação do Enem: competências e proposta de intervenção",
+      "Escrita profissional",
+      "Revisão, reescrita e textos do dia a dia"
+    ]
+  },
+  {
+    "id": "secretaria-escolar",
+    "workloadHours": 40,
+    "hasAssessment": false,
+    "title": "Secretaria Escolar",
+    "description": "Aprenda sobre atendimento, matrícula, documentação e rotinas da secretaria escolar.",
+    "category": "secretaria escolar educação escola documentos matrícula",
+    "folder": "SECRETARIA ESCOLAR",
+    "moduleTitles": [
+      "A escola e a secretaria escolar",
+      "Atendimento ao público e comunicação",
+      "Matrícula e rematrícula",
+      "Transferência, classificação e reclassificação",
+      "Escrituração escolar: frequência e rendimento",
+      "Documentos escolares: declarações, históricos e certificados",
+      "Arquivo escolar e gestão de documentos",
+      "Censo Escolar e sistemas de informação",
+      "Proteção de dados, frequência e rede de proteção",
+      "Rotinas, planejamento e ferramentas da secretaria"
+    ]
+  },
+  {
     "title": "Informática Básica",
     "description": "Para o dia a dia e o mercado de trabalho.",
     "image": "/informatica-basica.jpeg",

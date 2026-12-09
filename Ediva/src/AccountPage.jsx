@@ -247,7 +247,7 @@ export function AccountHome() {
             <div className="account-course-links">
               {learningCourses.map((course) => (
                 <a href={appLink('/estudar/' + course.id)} key={course.id}>
-                  <img src={assetLink(course.image)} alt="" width="46" height="46" loading="lazy" />
+                  {course.image && <img src={assetLink(course.image)} alt="" width="46" height="46" loading="lazy" />}
                   <span>
                     <strong>{course.title}</strong>
                     <small>

@@ -12,6 +12,8 @@ import { auxiliarFinanceiroQuiz } from '../server/finance-quiz.js'
 const appDirectory = fileURLToPath(new URL('../', import.meta.url))
 const courseId = 'auxiliar-financeiro'
 const coursePath = '/api/courses/' + courseId
+const certificatePath = coursePath + '/certificate'
+const studentName = 'João Gonçalves da Conceição'
 // Deliberately synthetic answers exercise grading without publishing the real key.
 const expectedAnswers = auxiliarFinanceiroQuiz.questions.map((question, index) => question.options[index % 4].key)
 const syntheticAnswerKeys = { 'auxiliar-financeiro': expectedAnswers }
@@ -133,9 +135,10 @@ test('financial assessment unlocks after ten modules, supports review and persis
 
   await t.test('requires authentication and returns only public question fields', async () => {
     assert.equal((await request(coursePath)).status, 401)
+    assert.equal((await request(certificatePath)).status, 401)
     const registration = await request('/api/auth/register', {
       method: 'POST',
-      body: { name: 'Finance test student', email: 'finance-student@example.test', password: 'Disposable password 123!' },
+      body: { name: studentName, email: 'finance-student@example.test', password: 'Disposable password 123!' },
     })
     assert.equal(registration.status, 201)
     cookie = registration.headers.get('set-cookie').split(';')[0]
@@ -144,6 +147,8 @@ test('financial assessment unlocks after ten modules, supports review and persis
     assert.equal(course.body.course.id, 'auxiliar-financeiro')
     assert.equal(course.body.course.questions.length, 30)
     assert.equal(course.body.course.modules.length, 10)
+    assert.equal(course.body.course.certificatePdfAvailable, true)
+    assert.equal((await request(certificatePath)).status, 403)
     assert.deepEqual(course.body.progress.completedModules, [])
     assert.equal(course.body.progress.assessment, null)
     assert.ok(course.body.course.questions.every(question => !Object.hasOwn(question, 'answer')))
@@ -191,6 +196,7 @@ test('financial assessment unlocks after ten modules, supports review and persis
     })
     const saved = (await request(coursePath)).body.progress.assessment
     assert.deepEqual(saved, { attempts: 1, score: 28, failedModules: [2, 8], completedAt: null, certificateId: null })
+    assert.equal((await request(certificatePath)).status, 403)
   })
 
   await t.test('keeps the app usable but rejects grading when private configuration is unavailable or invalid', async () => {
@@ -244,6 +250,7 @@ test('financial assessment unlocks after ten modules, supports review and persis
     const independent = await request(coursePath, { session: secondCookie })
     assert.deepEqual(independent.body.progress.completedModules, [])
     assert.equal(independent.body.progress.assessment, null)
+    assert.equal((await request(certificatePath, { session: secondCookie })).status, 403)
     assert.equal((await request(coursePath + '/assessment', { method: 'POST', body: { answers: expectedAnswers }, session: secondCookie })).status, 409)
   })
 
@@ -254,6 +261,32 @@ test('financial assessment unlocks after ten modules, supports review and persis
     assert.equal(saved.status, 200)
     assert.deepEqual(saved.body.progress.completedModules, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     assert.deepEqual(saved.body.progress.assessment, certificate)
+  })
+
+  await t.test('downloads the issued PDF with the registered name after restart', async () => {
+    const response = await fetch(origin + certificatePath + '?name=Outro+Aluno', {
+      headers: { Cookie: cookie },
+      signal: AbortSignal.timeout(5000),
+    })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('Content-Type'), 'application/pdf')
+    assert.equal(response.headers.get('Content-Disposition'), 'attachment; filename="ediva-certificado-auxiliar-financeiro.pdf"')
+    assert.match(response.headers.get('Cache-Control'), /no-store/)
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const standardFontDataUrl = new URL('./standard_fonts/', import.meta.resolve('pdfjs-dist/package.json')).href
+    const task = getDocument({ data: new Uint8Array(await response.arrayBuffer()), standardFontDataUrl })
+    try {
+      const pdf = await task.promise
+      const page = await pdf.getPage(1)
+      const { items } = await page.getTextContent()
+      const text = items.map(item => item.str).join(' ')
+      assert.ok(text.includes(studentName))
+      assert.ok(text.includes(certificate.certificateId))
+      assert.doesNotMatch(text, /Seu nome aqui|Outro Aluno/)
+      assert.equal(await pdf.getFieldObjects(), null)
+    } finally {
+      await task.destroy()
+    }
   })
 
   await t.test('loads private answer configuration from a file without publishing it', async () => {

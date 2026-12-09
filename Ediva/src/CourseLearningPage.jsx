@@ -387,7 +387,7 @@ export default function CourseLearningPage({ course }) {
           <section className="learning-assessment" aria-labelledby="modules-completion-heading">
             <p className="learning-eyebrow">ESTUDOS CONCLUÍDOS</p>
             <h2 id="modules-completion-heading" tabIndex="-1">Todos os módulos concluídos</h2>
-            <p>Seu progresso está salvo na conta. Você pode voltar aos módulos para estudar e revisar quando quiser.</p>
+            <p>Seu progresso está salvo na conta e o questionário final está em preparação. O certificado será liberado após a aprovação na avaliação.</p>
             <a className="learning-back-link" href={appLink('/conta')}>Voltar para minha conta</a>
           </section>
         )}
@@ -533,9 +533,15 @@ export default function CourseLearningPage({ course }) {
               <p>Concluído em {formatDate(assessment.completedAt)}</p>
               <small>Código de validação: {assessment.certificateId}</small>
             </div>
-            <button className="learning-button" onClick={() => window.print()} type="button">
-              Baixar certificado em PDF
-            </button>
+            {data.course.certificatePdfAvailable ? (
+              <a className="learning-button" href={'/api/courses/' + course.id + '/certificate'} download>
+                Baixar certificado em PDF
+              </a>
+            ) : (
+              <button className="learning-button" onClick={() => window.print()} type="button">
+                Imprimir ou salvar em PDF
+              </button>
+            )}
           </section>
         )}
     </CourseStudyLayout>

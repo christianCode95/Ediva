@@ -70,7 +70,7 @@ function LaunchPricing() {
         </li>
       </ul>
       <div className="launch-pricing-footer">
-        <p>Os cursos incluem apostilas, videoaulas disponíveis, questionário e certificado após aprovação.</p>
+        <p>Estude pelas apostilas e videoaulas disponíveis. Nos cursos com avaliação final, o certificado é emitido após a aprovação.</p>
         <a className="button button-outline" href={appLink('/contato')}>Informações sobre inscrições</a>
       </div>
     </section>
@@ -508,6 +508,7 @@ function App() {
                 <div className="course-copy">
                   <h2>{course.title}</h2>
                   {course.description && <p>{course.description}</p>}
+                  {course.id && !course.hasAssessment && <p>Questionário final em preparação.</p>}
                 </div>
               </div>
               <div className="course-meta">

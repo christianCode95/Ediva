@@ -320,7 +320,6 @@
   min-width: 0;
   padding: 11px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   border: 1px solid #e3d9f3;
@@ -328,6 +327,10 @@
   color: #32117e;
   background: #fff;
   text-decoration: none;
+}
+
+.account-course-links a:has(> img) {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
 .account-course-links a:hover {

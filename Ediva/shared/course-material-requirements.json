@@ -382,5 +382,69 @@
       "pdfPages": 10,
       "videoDuration": 109.234
     }
+  ],
+  "redacao-na-pratica": [
+    {
+      "pdfPages": 9,
+      "videoDuration": 128.634
+    },
+    {
+      "pdfPages": 9,
+      "videoDuration": 121.834
+    },
+    {
+      "pdfPages": 9,
+      "videoDuration": 116.504
+    },
+    {
+      "pdfPages": 9,
+      "videoDuration": 121.767
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": 126.9
+    }
+  ],
+  "secretaria-escolar": [
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 7,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 9,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 7,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 7,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    }
   ]
 }
