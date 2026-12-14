@@ -8,6 +8,8 @@ import { politicaCidadaniaQuiz } from './politics-quiz.js'
 import { primeiroEmpregoQuiz } from './first-job-quiz.js'
 import { culturaBrasileiraQuiz } from './brazilian-culture-quiz.js'
 import { empreendedorismoMeiQuiz } from './entrepreneurship-quiz.js'
+import { redacaoNaPraticaQuiz } from './writing-quiz.js'
+import { secretariaEscolarQuiz } from './school-secretary-quiz.js'
 
 export const courseQuizzes = {
   'auxiliar-financeiro': auxiliarFinanceiroQuiz,
@@ -20,6 +22,8 @@ export const courseQuizzes = {
   'primeiro-emprego': primeiroEmpregoQuiz,
   'cultura-brasileira': culturaBrasileiraQuiz,
   'empreendedorismo-e-mei': empreendedorismoMeiQuiz,
+  'redacao-na-pratica': redacaoNaPraticaQuiz,
+  'secretaria-escolar': secretariaEscolarQuiz,
   "adm": {
     "title": "Administra\u00e7\u00e3o",
     "modules": [

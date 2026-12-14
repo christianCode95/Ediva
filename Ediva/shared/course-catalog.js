@@ -268,9 +268,10 @@ export const courseCatalog = [
   {
     "id": "redacao-na-pratica",
     "workloadHours": 20,
-    "hasAssessment": false,
+    "hasAssessment": true,
     "title": "Redação na Prática",
     "description": "Planeje, escreva e revise textos para o Enem e para o trabalho.",
+    "image": "/redacao-na-pratica.png",
     "category": "redação escrita português enem trabalho",
     "folder": "REDAÇÃO",
     "moduleTitles": [
@@ -284,9 +285,10 @@ export const courseCatalog = [
   {
     "id": "secretaria-escolar",
     "workloadHours": 40,
-    "hasAssessment": false,
+    "hasAssessment": true,
     "title": "Secretaria Escolar",
     "description": "Aprenda sobre atendimento, matrícula, documentação e rotinas da secretaria escolar.",
+    "image": "/secretaria-escolar.png",
     "category": "secretaria escolar educação escola documentos matrícula",
     "folder": "SECRETARIA ESCOLAR",
     "moduleTitles": [

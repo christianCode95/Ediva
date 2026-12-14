@@ -10,6 +10,7 @@ const templateCourses = new Set([
   'marketing-digital',
   'politica',
   'redacao-na-pratica',
+  'secretaria-escolar',
 ])
 const nameFontBytes = await readFile(new URL('NotoSans-Bold.ttf', templateDirectory))
 const nameFont = fontkit.create(nameFontBytes)
