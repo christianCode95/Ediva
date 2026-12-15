@@ -1,21 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import AccountPage, { AccountHome, PrivacyPage } from './AccountPage.jsx'
+import AccountPage, { AccountHome, EmailConfirmationPage, PrivacyPage } from './AccountPage.jsx'
 import CourseLearningPage from './CourseLearningPage.jsx'
 import CourseCategories from './CourseCategories.jsx'
 import AboutPage from './AboutPage.jsx'
+import PurchasePage from './PurchasePage.jsx'
 import { categoryIncludesCourse, courseCategories, getCourseCategory } from './course-categories.js'
 import { modulesInCourse } from '#course-materials'
 import { courseCatalog } from '../shared/course-catalog.js'
+import { COMBO_COURSE_COUNT, COMBO_PRICE_CENTS, COURSE_PRICE_CENTS, formatBRL, getCoursePrice } from '../shared/course-pricing.js'
 import { appLink, assetLink, currentRoutePath, isPagesBuild, isStudentRoute } from './site-links.js'
 import './App.css'
 
 const logoImage = '/favicon.png'
 const contactEmail = 'edivacursos@gmail.com'
-const launchCoursePrices = {
-  20: { amount: 'Grátis' },
-  40: { amount: 'R$ 49,90', installments: 'ou 5x de R$ 9,98' },
-}
 const pageTitles = {
   '/': 'Aprenda, pratique e transforme',
   '/cursos': 'Cursos',
@@ -25,7 +23,9 @@ const pageTitles = {
   '/contato': 'Contato',
   '/entrar': 'Entrar na conta',
   '/cadastro': 'Criar conta',
+  '/confirmar-email': 'Confirmar e-mail',
   '/conta': 'Minha conta',
+  '/comprar': 'Compra de curso',
   '/estudar/adm': 'Estudar Administração',
   '/estudar/rh': 'Estudar Gestão de Recursos Humanos',
   '/estudar/auxiliar-financeiro': 'Estudar Auxiliar Financeiro',
@@ -40,8 +40,8 @@ const pageTitles = {
 }
 const courses = courseCatalog.map(({ folder, moduleTitles, videoPendingModules = [], ...course }) => ({
   ...course,
-  launchPrice: launchCoursePrices[course.workloadHours],
-  modules: folder ? modulesInCourse(folder, moduleTitles).map((module) => (
+  launchPrice: getCoursePrice(course),
+  modules: folder ? modulesInCourse(course.id, moduleTitles).map((module) => (
     videoPendingModules.includes(module.number)
       ? { ...module, videoUrl: undefined, videoPending: true }
       : module
@@ -57,21 +57,22 @@ function LaunchPricing() {
     <section className="launch-pricing" aria-labelledby="launch-pricing-title">
       <h2 id="launch-pricing-title">Preços de lançamento</h2>
       <ul className="launch-pricing-list">
-        {Object.entries(launchCoursePrices).map(([hours, offer]) => (
-          <li key={hours}>
-            <h3>Cursos de {hours} horas</h3>
-            <strong>{offer.amount}</strong>
-            {offer.installments && <span>{offer.installments}</span>}
-          </li>
-        ))}
         <li>
-          <h3>Combo de 3 cursos de 40 horas</h3>
-          <strong>R$ 119,90</strong>
+          <h3>Cursos de 20 horas</h3>
+          <strong>Grátis</strong>
+        </li>
+        <li>
+          <h3>Cursos de 40 horas</h3>
+          <strong>{formatBRL(COURSE_PRICE_CENTS)}</strong>
+        </li>
+        <li>
+          <h3>Combo de {COMBO_COURSE_COUNT} cursos de 40 horas</h3>
+          <strong>{formatBRL(COMBO_PRICE_CENTS)}</strong>
         </li>
       </ul>
       <div className="launch-pricing-footer">
         <p>Estude pelas apostilas e videoaulas disponíveis. Nos cursos com avaliação final, o certificado é emitido após a aprovação.</p>
-        <a className="button button-outline" href={appLink('/contato')}>Informações sobre inscrições</a>
+        <a className="button button-outline" href={appLink('/comprar?combo=' + COMBO_COURSE_COUNT)}>Ver combo</a>
       </div>
     </section>
   )
@@ -328,7 +329,9 @@ function App() {
 
   if (routePath === '/entrar') return <AccountPage mode="login" />
   if (routePath === '/cadastro') return <AccountPage mode="signup" />
+  if (routePath === '/confirmar-email') return <EmailConfirmationPage />
   if (routePath === '/conta') return <AccountHome />
+  if (routePath === '/comprar') return <PurchasePage />
   if (studyingCourse) {
     return <CourseLearningPage course={studyingCourse} />
   }
@@ -515,10 +518,9 @@ function App() {
                 {course.workloadHours && <span><ClockIcon />{course.workloadHours + ' horas'}</span>}
                 <span><ModulesIcon />{course.modules.length ? `${course.modules.length} módulos` : 'Em breve'}</span>
               </div>
-              {course.launchPrice && (
+              {Number.isInteger(course.launchPrice) && (
                 <p className="course-price">
-                  <strong>{course.launchPrice.amount}</strong>
-                  {course.launchPrice.installments && <span>{course.launchPrice.installments}</span>}
+                  <strong>{course.launchPrice === 0 ? 'Grátis' : formatBRL(course.launchPrice)}</strong>
                 </p>
               )}
               {course.id && course.modules.length ? (

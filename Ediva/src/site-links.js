@@ -22,7 +22,7 @@ function remoteBaseURL(value) {
 export function isStudentRoute(path) {
   if (typeof path !== 'string') return false
   const pathname = path.split(/[?#]/, 1)[0].replace(/\/+$/, '')
-  return ['/entrar', '/cadastro', '/conta', '/estudar'].includes(pathname)
+  return ['/entrar', '/cadastro', '/confirmar-email', '/conta', '/comprar', '/estudar'].includes(pathname)
     || pathname.startsWith('/estudar/')
 }
 

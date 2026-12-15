@@ -24,5 +24,21 @@ services:
         value: /var/data/course-answer-keys.json
       - key: EDIVA_COURSE_ANSWER_KEYS_JSON
         sync: false
+      - key: EDIVA_SMTP_HOST
+        sync: false
+      - key: EDIVA_SMTP_USER
+        sync: false
+      - key: EDIVA_SMTP_PASSWORD
+        sync: false
+      - key: EDIVA_MAIL_FROM
+        sync: false
+      - key: EDIVA_PAYMENTS_MODE
+        sync: false
+      - key: EDIVA_MP_ACCESS_TOKEN
+        sync: false
+      - key: EDIVA_MP_WEBHOOK_SECRET
+        sync: false
+      - key: EDIVA_MP_COLLECTOR_ID
+        sync: false
       - key: EDIVA_TRUST_CLOUDFLARE
         value: "true"

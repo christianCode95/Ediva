@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { appLink, assetLink } from './site-links.js'
 import { courseCatalog } from '../shared/course-catalog.js'
+import { accountReturnPath } from '../shared/account-return-path.js'
 import './AccountPage.css'
 
 const supportEmail = 'edivacursos@gmail.com'
 const brandImage = assetLink('/favicon.png')
 const learningCourses = courseCatalog.filter((course) => course.id && course.moduleTitles?.length)
-const learningCoursePaths = new Set(learningCourses.map((course) => '/estudar/' + course.id))
+
+function returnQuery(path) {
+  return path === '/conta' ? '' : '?redirect=' + encodeURIComponent(path)
+}
 
 function AccountBrand() {
   return (
@@ -20,7 +24,7 @@ function AccountBrand() {
   )
 }
 
-function AccountFrame({ children, dashboard = false }) {
+export function AccountFrame({ children, dashboard = false }) {
   return (
     <main className="account-page">
       <div className={`account-frame${dashboard ? ' account-frame--dashboard' : ''}`}>
@@ -49,17 +53,21 @@ function AccountFrame({ children, dashboard = false }) {
 
 export default function AccountPage({ mode }) {
   const isSignup = mode === 'signup'
-  const requestedReturnPath = new URLSearchParams(window.location.search).get('redirect')
-  const returnPath = learningCoursePaths.has(requestedReturnPath)
-    ? requestedReturnPath
-    : '/conta'
-  const authRedirectQuery = returnPath === '/conta' ? '' : `?redirect=${encodeURIComponent(returnPath)}`
+  const returnPath = accountReturnPath(new URLSearchParams(window.location.search).get('redirect'))
+  const authRedirectQuery = returnQuery(returnPath)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [verificationRequired, setVerificationRequired] = useState(false)
+  const [resendMessage, setResendMessage] = useState('')
+  const verificationHeading = useRef(null)
+
+  useEffect(() => {
+    if (verificationRequired) verificationHeading.current?.focus()
+  }, [verificationRequired])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -75,10 +83,15 @@ export default function AccountPage({ mode }) {
       const response = await fetch(`/api/auth/${isSignup ? 'register' : 'login'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, ...(isSignup && { redirect: returnPath }) }),
       })
       const result = await response.json()
 
+      if (result.verificationRequired && (response.status === 201 || response.status === 403)) {
+        setVerificationRequired(true)
+        setConfirmPassword('')
+        return
+      }
       if (!response.ok) {
         setError(result.error || 'Não foi possível concluir. Tente novamente.')
         return
@@ -92,12 +105,57 @@ export default function AccountPage({ mode }) {
     }
   }
 
+  async function resendVerification() {
+    setSubmitting(true)
+    setError('')
+    setResendMessage('')
+    try {
+      const response = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, redirect: returnPath }),
+      })
+      const result = await response.json()
+      if (!response.ok) {
+        setError(result.error || 'Não foi possível reenviar o link.')
+        return
+      }
+      setResendMessage('Confira a caixa de entrada e a pasta de spam. Use o link mais recente.')
+    } catch {
+      setError('Não foi possível conectar ao servidor. Tente novamente.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (verificationRequired) {
+    return (
+      <AccountFrame>
+        <h1 id="account-title" tabIndex={-1} ref={verificationHeading}>Confirme seu e-mail</h1>
+        <p className="account-description">
+          Abra o link da EDIVA na caixa de entrada de <strong>{email}</strong> e confirme com a senha da sua conta.
+        </p>
+        {resendMessage && <p className="account-notice" role="status">{resendMessage}</p>}
+        {error && <p className="account-error" role="alert">{error}</p>}
+        <div className="account-flow-actions">
+          <a className="button button-primary" href={appLink('/entrar' + authRedirectQuery)}>Ir para o login</a>
+          <button className="button button-outline" type="button" onClick={resendVerification} disabled={submitting}>
+            {submitting ? 'Enviando…' : 'Reenviar link'}
+          </button>
+        </div>
+        <p className="account-switch">
+          <a href={`mailto:${supportEmail}`}>Preciso de ajuda com o e-mail</a>
+        </p>
+      </AccountFrame>
+    )
+  }
+
   return (
     <AccountFrame>
       <h1 id="account-title">{isSignup ? 'Crie sua conta' : 'Entre na sua conta'}</h1>
       <p className="account-description">
         {isSignup
-          ? 'Crie seu acesso para acompanhar sua jornada de aprendizagem. Você pode usar um e-mail fictício, como teste@exemplo.com.'
+          ? 'Use um e-mail ao qual você tem acesso para confirmar o cadastro e acompanhar seus cursos.'
           : 'Acesse sua conta EDIVA para continuar sua jornada de aprendizagem.'}
       </p>
 
@@ -181,6 +239,83 @@ export default function AccountPage({ mode }) {
       ) : (
         <p className="account-switch">Ainda não tem conta? <a href={appLink(`/cadastro${authRedirectQuery}`)}>Criar conta</a></p>
       )}
+    </AccountFrame>
+  )
+}
+
+export function EmailConfirmationPage() {
+  const [{ token, returnPath }] = useState(() => {
+    const query = new URLSearchParams(window.location.hash.slice(1))
+    return { token: query.get('token'), returnPath: accountReturnPath(query.get('redirect')) }
+  })
+  const linkValid = Boolean(token && /^[A-Za-z0-9_-]{43}$/.test(token))
+  const [password, setPassword] = useState('')
+  const [verified, setVerified] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const verificationHeading = useRef(null)
+
+  useEffect(() => {
+    if (verified) verificationHeading.current?.focus()
+  }, [verified])
+
+  async function confirmEmail(event) {
+    event.preventDefault()
+    setError('')
+    setSubmitting(true)
+    try {
+      const response = await fetch('/api/auth/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, password }),
+      })
+      const result = await response.json()
+      if (!response.ok || !result.verified) {
+        setError(result.error || 'Não foi possível confirmar este link.')
+        return
+      }
+      setPassword('')
+      window.history.replaceState(null, '', window.location.pathname)
+      setVerified(true)
+    } catch {
+      setError('Não foi possível conectar ao servidor. Tente novamente.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <AccountFrame>
+      <h1 id="account-title" tabIndex={-1} ref={verificationHeading}>{verified ? 'E-mail confirmado' : 'Confirme seu e-mail'}</h1>
+      {verified ? (
+        <p className="account-description" role="status">Seu cadastro está confirmado. Entre na conta para acessar seus cursos.</p>
+      ) : linkValid ? (
+        <>
+          <p className="account-description">Digite a senha da sua conta para concluir a confirmação do e-mail.</p>
+          <form className="account-form" onSubmit={confirmEmail}>
+            <label className="account-field">
+              <span>Senha da conta</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                maxLength={128}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+            </label>
+            {error && <p className="account-error" role="alert">{error}</p>}
+            <button className="button button-primary account-submit" disabled={submitting} type="submit">
+              {submitting ? 'Confirmando…' : 'Confirmar e-mail'}
+            </button>
+          </form>
+        </>
+      ) : (
+        <p className="account-description" role="alert">Abra o link completo que você recebeu por e-mail. Você pode solicitar outro link ao entrar na conta.</p>
+      )}
+      <div className="account-flow-actions">
+        <a className={verified || !linkValid ? 'button button-primary' : 'account-forgot'} href={appLink('/entrar' + returnQuery(returnPath))}>Entrar na conta</a>
+      </div>
     </AccountFrame>
   )
 }
@@ -279,13 +414,13 @@ export function PrivacyPage() {
         </p>
 
         <h2>Dados utilizados</h2>
-        <p>Ao criar uma conta, você informa seu nome, e-mail e senha. O e-mail é usado como identificador de acesso e não é confirmado nem usado para enviar mensagens; por isso, um endereço fictício pode ser usado. A senha é protegida por uma função de hash e não fica armazenada em texto legível. Para manter você conectado, o sistema usa um cookie de sessão protegido. O servidor também recebe dados técnicos da conexão para entregar o site e limitar tentativas abusivas.</p>
+        <p>Ao criar uma conta, você informa seu nome, e-mail e senha. A EDIVA usa o e-mail para identificar sua conta e enviar o link de confirmação. A senha é protegida por uma função de hash. Um cookie de sessão protegido mantém você conectado. O servidor também recebe dados técnicos da conexão para entregar o site e limitar tentativas abusivas.</p>
 
         <h2>Finalidade e armazenamento</h2>
         <p>Esses dados são usados para criar sua conta, autenticar seu acesso, manter sua sessão, registrar o progresso nos módulos, os resultados das avaliações e certificados, e proteger o serviço. As contas e o progresso ficam no banco de dados do servidor EDIVA. O cookie de sessão expira em até 30 dias e é removido quando você encerra a sessão.</p>
 
         <h2>Compartilhamento e conservação</h2>
-        <p>Os dados são mantidos no serviço de hospedagem usado para operar a EDIVA. A EDIVA não envia o endereço informado a um serviço de e-mail nem usa os dados da conta para anúncios. Os dados da conta são mantidos enquanto ela estiver ativa ou até que você solicite a exclusão, ressalvadas obrigações legais aplicáveis.</p>
+        <p>O serviço de hospedagem armazena os dados da conta e o serviço de envio recebe o endereço para entregar o link de confirmação. Em cursos pagos, a EDIVA envia o e-mail ao Mercado Pago para iniciar a compra. O Mercado Pago processa o pagamento em seu próprio site. A EDIVA registra a situação da transação para liberar o acesso contratado. Os dados da conta são mantidos enquanto ela estiver ativa ou até que você solicite a exclusão, ressalvadas obrigações legais aplicáveis.</p>
 
         <h2>Seus pedidos e contato</h2>
         <p>Para solicitar acesso, correção ou exclusão dos dados da sua conta, escreva para <a href={`mailto:${supportEmail}`}>{supportEmail}</a> usando o e-mail cadastrado. A equipe poderá pedir uma confirmação razoável de identidade antes de atender ao pedido.</p>

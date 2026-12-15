@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
+import Database from 'better-sqlite3'
 
 const appDirectory = fileURLToPath(new URL('../', import.meta.url))
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
@@ -25,13 +27,14 @@ async function startProductionServer(t, { explicitOrigin = '', renderURL = '' } 
   const directory = await mkdtemp(path.join(tmpdir(), 'ediva-render-origin-'))
   const port = await freePort()
   const origin = 'http://127.0.0.1:' + port
+  const databasePath = path.join(directory, 'accounts.sqlite')
   let output = ''
   const child = spawn(process.execPath, ['server/index.js'], {
     cwd: appDirectory,
     env: {
       ...process.env,
       NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(port),
-      EDIVA_DB_PATH: path.join(directory, 'accounts.sqlite'),
+      EDIVA_DB_PATH: databasePath,
       EDIVA_ALLOWED_ORIGINS: explicitOrigin,
       RENDER_EXTERNAL_URL: renderURL,
     },
@@ -65,7 +68,7 @@ async function startProductionServer(t, { explicitOrigin = '', renderURL = '' } 
     }
     try {
       const response = await fetch(origin + '/api/health', { signal: AbortSignal.timeout(500) })
-      if (response.ok) return { child, origin }
+      if (response.ok) return { child, origin, databasePath }
     } catch {}
     await delay(50)
   }
@@ -103,4 +106,44 @@ test('production still refuses to start without any allowed origin', { timeout: 
   const server = await startProductionServer(t)
   assert.equal(server.child.exitCode, 1)
   assert.match(server.failedOutput, /Configure EDIVA_ALLOWED_ORIGINS/)
+})
+
+test('production protects paid study files and lets authenticated students open free study files', { timeout: 15000 }, async t => {
+  const server = await startProductionServer(t, { renderURL: 'https://students.onrender.com' })
+  const freePdf = '/api/courses/redacao-na-pratica/modules/1/pdf'
+  const paidCourse = '/api/courses/adm'
+  const config = await (await fetch(server.origin + '/api/payments/config')).json()
+  assert.equal(config.enforcementEnabled, true)
+  assert.equal((await fetch(server.origin + freePdf)).status, 401)
+
+  const database = new Database(server.databasePath)
+  const userId = randomUUID()
+  const token = randomBytes(32).toString('base64url')
+  const now = Date.now()
+  try {
+    database.prepare(`INSERT INTO users (id, name, email, password_hash, created_at, email_verified_at)
+      VALUES (?, ?, ?, ?, ?, ?)`).run(userId, 'Estudante de teste', 'test@example.test', 'unused', now, now)
+    const digest = createHash('sha256').update(token).digest('hex')
+    database.prepare('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
+      .run(digest, userId, now + 60_000, now)
+  } finally {
+    database.close()
+  }
+
+  const student = { Cookie: 'ediva_session=' + token }
+  const blocked = await fetch(server.origin + paidCourse, { headers: student })
+  assert.equal(blocked.status, 402)
+  assert.equal((await blocked.json()).paymentRequired, true)
+  assert.equal((await fetch(server.origin + paidCourse + '/modules/1/pdf', { headers: student })).status, 402)
+  assert.equal((await fetch(server.origin + paidCourse + '/modules/1/video', { headers: student })).status, 402)
+  const pdf = await fetch(server.origin + freePdf, { method: 'HEAD', headers: student })
+  assert.equal(pdf.status, 200)
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf')
+  assert.equal(pdf.headers.get('cache-control'), 'private, no-store')
+  const video = await fetch(server.origin + '/api/courses/redacao-na-pratica/modules/1/video', {
+    headers: { ...student, Range: 'bytes=0-31' },
+  })
+  assert.equal(video.status, 206)
+  assert.match(video.headers.get('content-range'), /^bytes 0-31\/\d+$/)
+  assert.equal((await video.arrayBuffer()).byteLength, 32)
 })

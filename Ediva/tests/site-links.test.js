@@ -13,10 +13,12 @@ test('Pages routes public navigation and assets under the project prefix', () =>
 
 test('Pages sends all student paths and their query strings to the full student app', () => {
   const links = createSiteLinks({ base: '/Ediva/', pages: true, studentAppURL: 'https://alunos.ediva.example/app/' })
-  for (const pathname of ['/entrar', '/cadastro', '/conta', '/estudar/adm', '/estudar/rh', '/estudar/auxiliar-financeiro', '/estudar/politica']) {
+  for (const pathname of ['/entrar', '/cadastro', '/confirmar-email', '/comprar', '/conta', '/estudar/adm', '/estudar/rh', '/estudar/auxiliar-financeiro', '/estudar/politica']) {
     assert.equal(links.appLink(pathname), 'https://alunos.ediva.example/app' + pathname)
   }
   assert.equal(links.appLink('/entrar?redirect=%2Festudar%2Frh#form'), 'https://alunos.ediva.example/app/entrar?redirect=%2Festudar%2Frh#form')
+  assert.equal(links.appLink('/confirmar-email#token=exemplo'), 'https://alunos.ediva.example/app/confirmar-email#token=exemplo')
+  assert.equal(links.appLink('/comprar?combo=3'), 'https://alunos.ediva.example/app/comprar?combo=3')
 })
 
 test('backend build keeps student navigation local and returns public navigation to Pages', () => {

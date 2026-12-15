@@ -15,10 +15,12 @@ function nextStudyModule(modules, moduleNumber, completedModules, alreadyComplet
 }
 
 export default function CourseLearningPage({ course }) {
+  const certificatePath = '/api/courses/' + course.id + '/certificate'
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [authRequired, setAuthRequired] = useState(false)
+  const [paymentRequired, setPaymentRequired] = useState(null)
   const [completionError, setCompletionError] = useState(null)
   const [completionMessage, setCompletionMessage] = useState('')
   const [focusTarget, setFocusTarget] = useState('')
@@ -38,6 +40,12 @@ export default function CourseLearningPage({ course }) {
         const responseData = await response.json()
         if (!response.ok) {
           if (response.status === 401 && active) setAuthRequired(true)
+          if (response.status === 402 && responseData.paymentRequired && active) {
+            setPaymentRequired({
+              available: responseData.paymentsAvailable === true,
+              issuedCertificate: responseData.certificateUrl === certificatePath,
+            })
+          }
           throw new Error(responseData.error || 'Não foi possível carregar o curso.')
         }
         if (active) {
@@ -53,7 +61,7 @@ export default function CourseLearningPage({ course }) {
       })
 
     return () => { active = false }
-  }, [course.id])
+  }, [course.id, certificatePath])
 
   useEffect(() => {
     if (!focusTarget) return undefined
@@ -227,12 +235,20 @@ export default function CourseLearningPage({ course }) {
       <main className="learning-page">
         <section className="learning-message">
           <a className="learning-brand" href={appLink('/')}>EDIVA</a>
-          <h1>{authRequired ? 'Entre para acompanhar seu curso' : 'Não foi possível abrir o curso'}</h1>
+          <h1>{authRequired ? 'Entre para acompanhar seu curso' : paymentRequired ? course.title : 'Não foi possível abrir o curso'}</h1>
           <p role="alert">{error}</p>
           {authRequired && (
             <a className="learning-button" href={appLink('/entrar?redirect=' + encodeURIComponent('/estudar/' + course.id))}>
               Entrar na conta
             </a>
+          )}
+          {paymentRequired?.available && (
+            <a className="learning-button" href={appLink('/comprar?curso=' + encodeURIComponent(course.id))}>
+              Ver pagamento
+            </a>
+          )}
+          {paymentRequired?.issuedCertificate && (
+            <a className="learning-button" href={certificatePath} download>Baixar certificado emitido</a>
           )}
           <a className="learning-back-link" href={appLink('/cursos')}>Voltar aos cursos</a>
         </section>
@@ -534,7 +550,7 @@ export default function CourseLearningPage({ course }) {
               <small>Código de validação: {assessment.certificateId}</small>
             </div>
             {data.course.certificatePdfAvailable ? (
-              <a className="learning-button" href={'/api/courses/' + course.id + '/certificate'} download>
+              <a className="learning-button" href={certificatePath} download>
                 Baixar certificado em PDF
               </a>
             ) : (

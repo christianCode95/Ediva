@@ -11,13 +11,18 @@ import { isIP } from 'node:net'
 import { courseQuizzes } from './course-quizzes.js'
 import { loadCourseAnswerKeys } from './course-answer-keys.js'
 import { learningCourses } from './course-catalog.js'
+import { courseMaterialFile } from './course-materials.js'
 import { canUseCertificateTemplate, createCertificatePdf } from './certificate-pdf.js'
+import { createVerificationMailer, emailVerificationLifetimeMs, isEmailAddress } from './verification-mail.js'
+import { createPayments } from './payments.js'
 import { hasReadAllPages, hasReachedVideoEnd } from '../shared/study-evidence.js'
+import { accountReturnPath } from '../shared/account-return-path.js'
 
 const serverDirectory = dirname(fileURLToPath(import.meta.url))
 const appDirectory = resolve(serverDirectory, '..')
 dotenv.config({ path: resolve(appDirectory, '.env') })
 const distDirectory = resolve(appDirectory, 'dist')
+const materialsDirectory = resolve(appDirectory, process.env.EDIVA_MATERIALS_PATH || 'src/Cursos')
 const configuredDatabasePath = process.env.EDIVA_DB_PATH
 const databasePath = configuredDatabasePath
   ? (isAbsolute(configuredDatabasePath) ? configuredDatabasePath : resolve(appDirectory, configuredDatabasePath))
@@ -33,11 +38,13 @@ if (!['development', 'production'].includes(process.env.NODE_ENV)) {
   throw new Error('Defina NODE_ENV como development ou production antes de iniciar o servidor.')
 }
 const isProduction = process.env.NODE_ENV === 'production'
+const verificationMailer = createVerificationMailer(process.env, isProduction)
+const verificationResendDelayMs = 60_000
 const sessionCookieName = 'ediva_session'
 const sessionDurationSeconds = 60 * 60 * 24 * 30
-const allowedOrigins = (process.env.EDIVA_ALLOWED_ORIGINS || process.env.RENDER_EXTERNAL_URL || '')
+const allowedOrigins = (process.env.EDIVA_ALLOWED_ORIGINS || process.env.EDIVA_PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL || '')
   .split(',')
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
   .filter(Boolean)
 const rateLimitBuckets = new Map()
 
@@ -60,7 +67,8 @@ database.exec(`
     created_at INTEGER NOT NULL,
     email_verified INTEGER NOT NULL DEFAULT 0,
     email_verification_token_hash TEXT,
-    email_verification_expires_at INTEGER
+    email_verification_expires_at INTEGER,
+    email_verified_at INTEGER
   );
 
   CREATE TABLE IF NOT EXISTS sessions (
@@ -102,18 +110,44 @@ if (!existingUserColumns.has('email_verification_token_hash')) {
 if (!existingUserColumns.has('email_verification_expires_at')) {
   database.exec('ALTER TABLE users ADD COLUMN email_verification_expires_at INTEGER')
 }
+if (!existingUserColumns.has('email_verified_at')) {
+  database.exec('ALTER TABLE users ADD COLUMN email_verified_at INTEGER')
+}
 database.exec(`
-  UPDATE users
-  SET email_verified = 1,
-      email_verification_token_hash = NULL,
-      email_verification_expires_at = NULL
-  WHERE email_verified = 0
+  CREATE INDEX IF NOT EXISTS users_email_verification_idx
+  ON users(email_verification_token_hash)
+  WHERE email_verification_token_hash IS NOT NULL
 `)
 
 const insertUser = database.prepare(
-  'INSERT INTO users (id, name, email, password_hash, created_at, email_verified, email_verification_token_hash, email_verification_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  'INSERT INTO users (id, name, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)',
 )
 const findUserByEmail = database.prepare('SELECT * FROM users WHERE email = ? COLLATE NOCASE')
+const findVerificationUser = database.prepare(`
+  SELECT id, password_hash FROM users
+  WHERE email_verification_token_hash = ?
+    AND email_verification_expires_at > ?
+    AND email_verified_at IS NULL
+`)
+const saveVerificationToken = database.prepare(`
+  UPDATE users
+  SET email_verification_token_hash = ?, email_verification_expires_at = ?
+  WHERE id = ? AND email_verified_at IS NULL
+    AND (email_verification_expires_at IS NULL OR email_verification_expires_at <= ?)
+`)
+const clearVerificationToken = database.prepare(`
+  UPDATE users SET email_verification_token_hash = NULL, email_verification_expires_at = NULL
+  WHERE id = ? AND email_verification_token_hash = ?
+`)
+const consumeVerificationToken = database.prepare(`
+  UPDATE users
+  SET email_verified = 1,
+      email_verified_at = ?,
+      email_verification_token_hash = NULL,
+      email_verification_expires_at = NULL
+  WHERE id = ? AND email_verified_at IS NULL
+    AND email_verification_token_hash = ? AND email_verification_expires_at > ?
+`)
 const insertSession = database.prepare(
   'INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
 )
@@ -145,6 +179,26 @@ const saveCourseAssessment = database.prepare(`
     certificate_id = excluded.certificate_id
   WHERE course_assessment_results.completed_at IS NULL
 `)
+
+const payments = createPayments({ database, isProduction })
+
+function requireCourseAccess(response, user, courseId) {
+  const access = payments.courseAccess(user.id, courseId)
+  if (access.allowed) return true
+
+  const certificate = getCourseAssessment.get(user.id, courseId)
+  const certificateUrl = certificate?.completed_at && certificate.certificate_id
+    && canUseCertificateTemplate(courseId, user.name)
+    ? `/api/courses/${courseId}/certificate`
+    : undefined
+  sendJson(response, 402, {
+    error: 'Este curso é liberado depois da confirmação do pagamento.',
+    paymentRequired: true,
+    paymentsAvailable: access.checkoutAvailable,
+    certificateUrl,
+  })
+  return false
+}
 
 function moduleProgress(course, progressRows) {
   const relevantRows = progressRows.filter((row) => (
@@ -185,18 +239,14 @@ const findSessionUser = database.prepare(`
   FROM sessions
   INNER JOIN users ON users.id = sessions.user_id
   WHERE sessions.token_hash = ? AND sessions.expires_at > ?
+    AND (? = 0 OR users.email_verified_at IS NOT NULL)
 `)
-const createUser = database.transaction((user) => {
-  insertUser.run(
-    user.id,
-    user.name,
-    user.email,
-    user.passwordHash,
-    user.createdAt,
-    1,
-    null,
-    null,
-  )
+const deleteUserSessions = database.prepare('DELETE FROM sessions WHERE user_id = ?')
+const verifyEmail = database.transaction((userId, digest) => {
+  const now = Date.now()
+  if (consumeVerificationToken.run(now, userId, digest, now).changes === 0) return false
+  deleteUserSessions.run(userId)
+  return true
 })
 
 const dummyPasswordHash = await argon2.hash(randomBytes(24).toString('hex'), {
@@ -225,6 +275,14 @@ function sendJson(response, statusCode, payload, extraHeaders = {}) {
     ...extraHeaders,
   })
   response.end(JSON.stringify(payload))
+}
+
+function respondToExistingRegistration(response) {
+  if (verificationMailer.required) {
+    sendJson(response, 201, { verificationRequired: true })
+    return
+  }
+  sendJson(response, 409, { error: 'Este e-mail já está cadastrado. Entre na sua conta.' })
 }
 
 function cookieValue(request, name) {
@@ -265,7 +323,7 @@ function clearSession(response, request) {
 function currentUser(request) {
   const token = cookieValue(request, sessionCookieName)
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null
-  return findSessionUser.get(tokenDigest(token), Date.now()) || null
+  return findSessionUser.get(tokenDigest(token), Date.now(), Number(verificationMailer.required)) || null
 }
 
 function requestOriginIsAllowed(request) {
@@ -341,16 +399,35 @@ function normalizeEmail(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
 }
 
+function requireEmailDelivery() {
+  if (!verificationMailer.sendVerification) {
+    throw Object.assign(new Error('O envio de e-mail da EDIVA está indisponível. Tente novamente mais tarde.'), { statusCode: 503 })
+  }
+}
+
+async function sendUserVerification(user, requestedReturnPath) {
+  const token = randomBytes(32).toString('base64url')
+  const digest = tokenDigest(token)
+  const expires = Date.now() + emailVerificationLifetimeMs
+  if (saveVerificationToken.run(digest, expires, user.id, expires - verificationResendDelayMs).changes === 0) return
+  try {
+    await verificationMailer.sendVerification(user.email, token, accountReturnPath(requestedReturnPath))
+  } catch {
+    clearVerificationToken.run(user.id, digest)
+    console.error('O servidor SMTP recusou ou interrompeu o envio de uma confirmação da EDIVA.')
+    throw Object.assign(new Error('Não foi possível enviar a confirmação. Entre com sua senha para solicitar outro link.'), { statusCode: 503 })
+  }
+}
+
 function getRegistrationData(body) {
   const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : ''
   const email = normalizeEmail(body.email)
   const password = typeof body.password === 'string' ? body.password : ''
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
   if (name.length < 2 || name.length > 80) {
     throw Object.assign(new Error('Informe seu nome, com até 80 caracteres.'), { statusCode: 400 })
   }
-  if (email.length > 254 || !emailPattern.test(email)) {
+  if (!isEmailAddress(email)) {
     throw Object.assign(new Error('Informe um e-mail válido.'), { statusCode: 400 })
   }
   if ([...password].length < 12 || [...password].length > 128) {
@@ -429,9 +506,17 @@ async function serveFrontend(request, response, pathname) {
     filePath = resolve(distDirectory, 'index.html')
   }
 
+  const fileRelativePath = relative(distDirectory, filePath)
+  if (payments.config.enforcementEnabled && ['.pdf', '.mp4', '.webm'].includes(extname(filePath).toLowerCase())) {
+    sendJson(response, 404, { error: 'Arquivo não encontrado.' })
+    return
+  }
+  const cacheControl = fileRelativePath === 'index.html' ? 'no-cache' : 'public, max-age=3600'
+  await serveFile(request, response, filePath, cacheControl)
+}
+
+async function serveFile(request, response, filePath, cacheControl) {
   try {
-    const fileRelativePath = relative(distDirectory, filePath)
-    const cacheControl = fileRelativePath === 'index.html' ? 'no-cache' : 'public, max-age=3600'
     if (['.mp4', '.webm'].includes(extname(filePath).toLowerCase())) {
       const { size } = await stat(filePath)
       const rangeHeader = request.method === 'GET' ? request.headers.range : undefined
@@ -510,9 +595,52 @@ const server = createServer(async (request, response) => {
       return
     }
 
-    const courseRoute = pathname.match(/^\/api\/courses\/([a-z]+(?:-[a-z]+)*)(?:\/modules\/(\d+)\/complete|\/assessment|\/certificate)?$/)
+    if (pathname === '/api/payments/config' && request.method === 'GET') {
+      sendJson(response, 200, payments.config)
+      return
+    }
+
+    if (pathname === '/api/payments/webhook' && request.method === 'POST') {
+      await payments.handleWebhook({ url: requestUrl, headers: request.headers })
+      sendJson(response, 200, { ok: true })
+      return
+    }
+
+    const orderRoute = pathname.match(/^\/api\/payments\/orders\/([a-f0-9-]{36})$/i)
+    if (pathname === '/api/payments/checkout' || orderRoute) {
+      const requiredMethod = orderRoute ? 'GET' : 'POST'
+      if (request.method !== requiredMethod) {
+        sendJson(response, 405, { error: 'Método não permitido.' }, { Allow: requiredMethod })
+        return
+      }
+      const user = currentUser(request)
+      if (!user) {
+        sendJson(response, 401, { error: 'Entre na sua conta para acompanhar o pagamento.' })
+        return
+      }
+      if (orderRoute) {
+        const order = payments.getOrder(user.id, orderRoute[1])
+        sendJson(response, order ? 200 : 404, order || { error: 'Pedido não encontrado.' })
+        return
+      }
+      if (!requestOriginIsAllowed(request)) {
+        sendJson(response, 403, { error: 'Origem da solicitação não permitida.' })
+        return
+      }
+      const waitSeconds = consumeRateLimit(`checkout:${user.id}`, 12, 15 * 60 * 1000)
+      if (waitSeconds) {
+        sendJson(response, 429, { error: 'Aguarde para iniciar outra compra.' }, { 'Retry-After': String(waitSeconds) })
+        return
+      }
+      const body = await readJson(request)
+      const order = await payments.createCheckout({ user, courseIds: body.courseIds })
+      sendJson(response, 200, order)
+      return
+    }
+
+    const courseRoute = pathname.match(/^\/api\/courses\/([a-z]+(?:-[a-z]+)*)(?:\/modules\/(\d+)\/(complete|pdf|video)|\/assessment|\/certificate)?$/)
     if (courseRoute) {
-      const [, courseId, moduleNumberText] = courseRoute
+      const [, courseId, moduleNumberText, moduleAction] = courseRoute
       const course = Object.hasOwn(learningCourses, courseId) ? learningCourses[courseId] : null
       if (!course) {
         sendJson(response, 404, { error: 'Curso não encontrado.' })
@@ -549,6 +677,21 @@ const server = createServer(async (request, response) => {
           'Cache-Control': 'private, no-store',
         })
         response.end(pdf)
+        return
+      }
+      if (!requireCourseAccess(response, user, courseId)) return
+      if (moduleAction === 'pdf' || moduleAction === 'video') {
+        if (!['GET', 'HEAD'].includes(request.method)) {
+          sendJson(response, 405, { error: 'Método não permitido.' }, { Allow: 'GET, HEAD' })
+          return
+        }
+        const module = course.modules.find(item => item.number === Number(moduleNumberText))
+        const filePath = await courseMaterialFile(materialsDirectory, courseId, module, moduleAction)
+        if (!filePath || !(await stat(filePath).catch(() => null))?.isFile()) {
+          sendJson(response, 404, { error: 'Material não encontrado.' })
+          return
+        }
+        await serveFile(request, response, filePath, 'private, no-store')
         return
       }
       if (request.method === 'GET' && !moduleNumberText && !isAssessmentRoute) {
@@ -604,6 +747,7 @@ const server = createServer(async (request, response) => {
         }
 
         const evidence = await readJson(request)
+        if (!requireCourseAccess(response, user, courseId)) return
         const completion = finishCourseModule.immediate(user.id, courseId, course, module, evidence)
         sendJson(response, completion.status, completion.body)
         return
@@ -638,6 +782,7 @@ const server = createServer(async (request, response) => {
       }
 
       const body = await readJson(request)
+      if (!requireCourseAccess(response, user, courseId)) return
       const answers = body.answers
       if (!Array.isArray(answers)
         || answers.length !== course.questions.length
@@ -695,8 +840,9 @@ const server = createServer(async (request, response) => {
         return
       }
 
+      if (verificationMailer.required) requireEmailDelivery()
       if (findUserByEmail.get(email)) {
-        sendJson(response, 409, { error: 'Este e-mail já está cadastrado. Entre na sua conta.' })
+        respondToExistingRegistration(response)
         return
       }
 
@@ -713,15 +859,20 @@ const server = createServer(async (request, response) => {
         createdAt: Date.now(),
       }
       try {
-        createUser(user)
+        insertUser.run(user.id, user.name, user.email, user.passwordHash, user.createdAt)
       } catch (error) {
         if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
-          sendJson(response, 409, { error: 'Este e-mail já está cadastrado. Entre na sua conta.' })
+          respondToExistingRegistration(response)
           return
         }
         throw error
       }
 
+      if (verificationMailer.required) {
+        await sendUserVerification(user, body.redirect)
+        sendJson(response, 201, { verificationRequired: true })
+        return
+      }
       startSession(response, user.id, request)
       sendJson(response, 201, {
         user: { id: user.id, name: user.name, email: user.email, created_at: user.createdAt },
@@ -758,10 +909,72 @@ const server = createServer(async (request, response) => {
         sendJson(response, 401, { error: 'E-mail ou senha incorretos.' })
         return
       }
+      if (verificationMailer.required && user.email_verified_at === null) {
+        sendJson(response, 403, {
+          error: 'Confirme seu e-mail para entrar na conta.',
+          verificationRequired: true,
+        })
+        return
+      }
       startSession(response, user.id, request)
       sendJson(response, 200, {
         user: { id: user.id, name: user.name, email: user.email, created_at: user.created_at },
       })
+      return
+    }
+
+    if (pathname === '/api/auth/resend-verification' && request.method === 'POST') {
+      if (!requestOriginIsAllowed(request)) {
+        sendJson(response, 403, { error: 'Origem da solicitação não permitida.' })
+        return
+      }
+      requireEmailDelivery()
+      const body = await readJson(request)
+      const email = normalizeEmail(body.email)
+      const password = typeof body.password === 'string' ? body.password : ''
+      if (!isEmailAddress(email) || !password || [...password].length > 128) {
+        sendJson(response, 400, { error: 'Confira o e-mail e a senha informados.' })
+        return
+      }
+      const waitSeconds = Math.max(
+        consumeRateLimit(`resend-verification:ip:${clientAddress(request)}`, 15, 60 * 60 * 1000),
+        consumeRateLimit(`resend-verification:email:${email}`, 5, 60 * 60 * 1000),
+      )
+      if (waitSeconds) {
+        sendJson(response, 429, { error: 'Aguarde para solicitar outro link.' }, { 'Retry-After': String(waitSeconds) })
+        return
+      }
+      const user = findUserByEmail.get(email)
+      const passwordIsValid = await argon2.verify(user?.password_hash || dummyPasswordHash, password)
+      if (user?.email_verified_at === null && passwordIsValid) await sendUserVerification(user, body.redirect)
+      sendJson(response, 200, { ok: true })
+      return
+    }
+
+    if (pathname === '/api/auth/verify-email' && request.method === 'POST') {
+      if (!requestOriginIsAllowed(request)) {
+        sendJson(response, 403, { error: 'Origem da solicitação não permitida.' })
+        return
+      }
+      const body = await readJson(request)
+      const token = typeof body.token === 'string' ? body.token : ''
+      const password = typeof body.password === 'string' ? body.password : ''
+      const waitSeconds = consumeRateLimit(`verify-email:ip:${clientAddress(request)}`, 20, 15 * 60 * 1000)
+      if (waitSeconds) {
+        sendJson(response, 429, { error: 'Muitas tentativas de confirmação. Aguarde e tente novamente.' }, { 'Retry-After': String(waitSeconds) })
+        return
+      }
+      if (!/^[A-Za-z0-9_-]{43}$/.test(token) || !password || [...password].length > 128) {
+        sendJson(response, 400, { error: 'Confira o link de confirmação e a senha do seu cadastro.' })
+        return
+      }
+      const digest = tokenDigest(token)
+      const user = findVerificationUser.get(digest, Date.now())
+      if (!user || !await argon2.verify(user.password_hash, password) || !verifyEmail(user.id, digest)) {
+        sendJson(response, 400, { error: 'O link expirou, já foi usado ou a senha está incorreta. Você pode solicitar outro link na tela de entrada.' })
+        return
+      }
+      sendJson(response, 200, { verified: true })
       return
     }
 

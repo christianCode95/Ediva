@@ -14,7 +14,9 @@ const routes = [
   'privacidade',
   'entrar',
   'cadastro',
+  'confirmar-email',
   'conta',
+  'comprar',
   ...courseCatalog
     .filter(course => course.id && course.folder && course.moduleTitles.length)
     .map(course => 'estudar/' + course.id),

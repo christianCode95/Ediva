@@ -201,10 +201,137 @@
   font-size: 1rem;
 }
 
-.account-submit:disabled,
+.account-page .button:disabled,
 .account-signout:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: .72;
+}
+
+.account-description strong {
+  overflow-wrap: anywhere;
+}
+
+.account-flow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.account-flow-actions .button,
+.purchase-form .button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.account-notice {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #d8c2eb;
+  border-radius: 11px;
+  color: #3d225f;
+  background: #f8f0ff;
+  line-height: 1.5;
+}
+
+.purchase-form {
+  max-width: 760px;
+}
+
+.purchase-choice-group {
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #e3d9f3;
+  border-radius: 14px;
+}
+
+.purchase-choice-group legend {
+  padding-inline: 5px;
+  font-weight: 780;
+}
+
+.purchase-selection,
+.purchase-help {
+  margin: 0;
+  color: #4b3d66;
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+
+.purchase-selection {
+  margin-bottom: 10px;
+}
+
+.purchase-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: 8px;
+}
+
+.purchase-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px solid #e3d9f3;
+  border-radius: 10px;
+  color: #32117e;
+  font-weight: 690;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.purchase-option:has(:checked) {
+  border-color: #7443af;
+  background: #f6edff;
+}
+
+.purchase-option:has(:disabled) {
+  color: #665875;
+  cursor: not-allowed;
+}
+
+.purchase-option input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #5a179b;
+}
+
+.purchase-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  margin: 12px 0;
+  font-weight: 730;
+}
+
+.purchase-total strong {
+  font-size: 1.32rem;
+}
+
+.purchase-items {
+  display: grid;
+  max-width: 760px;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.purchase-items li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px;
+  border: 1px solid #e3d9f3;
+  border-radius: 12px;
 }
 
 .account-error {

@@ -17,14 +17,18 @@ O banco é criado em `Ediva/data/ediva.sqlite`. Para configurar outro caminho, c
 
 ## Rotas de conta
 
-- `/cadastro`: cria uma conta e inicia a sessão sem enviar ou pedir confirmação de e-mail. E-mails fictícios, como `teste@exemplo.com`, são aceitos.
-- `/entrar`: autentica uma conta existente.
-- `/conta`: mostra os dados do aluno, oferece os cursos com materiais e progresso salvo e permite encerrar a sessão.
-- `/privacidade`: explica os dados tratados pela área de contas.
+- Em `/cadastro`, o aluno cria a conta e recebe um link de confirmação por e-mail no servidor público.
+- Em `/confirmar-email`, o aluno confirma o endereço com o link recebido e a senha definida no cadastro.
+- Em `/entrar`, o aluno acessa a conta.
+- Em `/conta`, o aluno encontra seus dados, cursos e progresso e pode encerrar a sessão.
+- Em `/privacidade`, o aluno consulta como seus dados são tratados.
+- Em `/comprar`, o aluno escolhe o curso ou o combo e acompanha a confirmação do pagamento.
 
 As senhas são armazenadas com Argon2id. A sessão usa cookie `HttpOnly`, `SameSite=Lax` e, em produção, `Secure`. O banco guarda o hash do token de sessão, não o token original.
 
-Após cadastro ou login, o cabeçalho do site mostra “Olá, [primeiro nome]”. O link de recuperação de acesso orienta o aluno a entrar em contato com `edivacursos@gmail.com`; como não há confirmação de e-mail, a equipe precisa atender essas solicitações manualmente.
+Após entrar, o cabeçalho do site mostra “Olá, [primeiro nome]”. Para recuperação de acesso, o aluno pode contatar `edivacursos@gmail.com`. Contas antigas precisam confirmar o e-mail para entrar no servidor público. O progresso permanece vinculado à conta.
+
+O modo de desenvolvimento permite testar o cadastro sem SMTP. Para testar o envio, configure um servidor SMTP de teste e um banco descartável.
 
 ## Preparar publicação
 
@@ -37,10 +41,19 @@ O `render.yaml` prepara um serviço Node no plano `0.5c-512mb`, com um disco per
 1. Conecte o repositório ao Render e revise o Blueprint `render.yaml`.
 2. Forneça o conteúdo do arquivo privado `Ediva/data/course-answer-keys.json` na variável secreta `EDIVA_COURSE_ANSWER_KEYS_JSON` solicitada durante a configuração. Não envie o arquivo ao GitHub. Como alternativa, forneça um arquivo privado no servidor e configure `EDIVA_COURSE_ANSWER_KEYS_PATH`.
 3. O serviço usa `npm ci --include=dev && npm run build` para compilar e `npm start` para iniciar. O banco fica em `/var/data/ediva.sqlite` no disco persistente.
-4. A API usa `RENDER_EXTERNAL_URL`, fornecida pelo Render, como origem permitida. `EDIVA_ALLOWED_ORIGINS`, quando definida, tem prioridade e aceita origens separadas por vírgula. Para outra hospedagem, configure essa variável com o endereço HTTPS da própria área do aluno, além de `NODE_ENV=production` e `EDIVA_DB_PATH` em armazenamento persistente.
+4. A API usa a URL HTTPS da área do aluno em `EDIVA_PUBLIC_APP_URL` ou, no Render, em `RENDER_EXTERNAL_URL`. `EDIVA_ALLOWED_ORIGINS`, quando definida, tem prioridade e aceita origens separadas por vírgula. Em outra hospedagem, configure `NODE_ENV=production` e `EDIVA_DB_PATH` em armazenamento persistente.
 5. `VITE_PUBLIC_SITE_URL=https://christiancode95.github.io/Ediva/` faz os links públicos da área do aluno voltarem ao Pages. Esse valor é público e faz parte do build. Gabaritos e segredos nunca devem usar nomes começando com `VITE_`.
 
 O servidor usa `PORT` fornecida pela hospedagem e escuta em `0.0.0.0`. Faça cópias de segurança do volume. O `render.yaml` mantém a leitura do IP encaminhado pelo proxy Cloudflare do Render; em outra hospedagem, configure confiança em proxy somente conforme a infraestrutura usada.
+
+### Confirmação de e-mail e Mercado Pago
+
+1. Verifique o domínio de envio no provedor SMTP e configure `EDIVA_SMTP_HOST`, `EDIVA_SMTP_PORT` (587 por padrão), `EDIVA_SMTP_USER`, `EDIVA_SMTP_PASSWORD` e `EDIVA_MAIL_FROM` no painel da hospedagem. O remetente deve ser um endereço autorizado pelo provedor. Teste o cadastro e a confirmação com uma caixa de entrada sua.
+2. No Mercado Pago, crie uma integração Checkout Pro e habilite o evento **Pagamentos** nos webhooks. Use `https://seu-servidor/api/payments/webhook` como endereço de notificação. O endereço precisa usar a origem pública da área do aluno. [Notificações do Checkout Pro](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/payment-notifications)
+3. Em uma instalação de testes, use um banco separado e configure `EDIVA_PAYMENTS_MODE=test`. Preencha `EDIVA_MP_ACCESS_TOKEN`, `EDIVA_MP_WEBHOOK_SECRET` e `EDIVA_MP_COLLECTOR_ID` com os dados de teste do Mercado Pago. Valide o checkout, a notificação e a liberação do curso. Para receber valores reais, configure `EDIVA_PAYMENTS_MODE=production` com as credenciais do vendedor de produção. [Compras de teste do Mercado Pago](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/integration-test/test-purchases)
+4. Os cursos de 20 horas são gratuitos. A compra de um curso de 40 horas custa R$ 49,90 e o combo de três cursos de 40 horas custa R$ 119,90. Pix, cartões e parcelamento disponíveis são apresentados pelo Checkout Pro conforme a conta e o pagamento.
+
+O servidor verifica o pagamento no Mercado Pago antes de liberar o curso. O aluno pode acompanhar o pedido em `/comprar`. Os PDFs e vídeos são entregues por rotas autenticadas. Para manter os arquivos pagos fora do acesso público, coloque os materiais em armazenamento privado antes do lançamento. `EDIVA_MATERIALS_PATH` permite apontar para outra pasta com a mesma estrutura de `Ediva/src/Cursos`. Cópias já publicadas em histórico ou repositórios abertos continuam acessíveis por esses canais.
 
 ### Páginas públicas no GitHub Pages
 
