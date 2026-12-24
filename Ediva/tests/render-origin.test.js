@@ -5,9 +5,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import process from 'node:process'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import Database from 'better-sqlite3'
+import { studyEvidence } from './study-fixtures.js'
 
 const appDirectory = fileURLToPath(new URL('../', import.meta.url))
 const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
@@ -69,7 +71,9 @@ async function startProductionServer(t, { explicitOrigin = '', renderURL = '' } 
     try {
       const response = await fetch(origin + '/api/health', { signal: AbortSignal.timeout(500) })
       if (response.ok) return { child, origin, databasePath }
-    } catch {}
+    } catch {
+      // The server may still be starting.
+    }
     await delay(50)
   }
   throw new Error('Test server did not become ready: ' + output)
@@ -109,7 +113,8 @@ test('production still refuses to start without any allowed origin', { timeout: 
 })
 
 test('production protects paid study files and lets authenticated students open free study files', { timeout: 15000 }, async t => {
-  const server = await startProductionServer(t, { renderURL: 'https://students.onrender.com' })
+  const renderURL = 'https://students.onrender.com'
+  const server = await startProductionServer(t, { renderURL })
   const freePdf = '/api/courses/redacao-na-pratica/modules/1/pdf'
   const paidCourse = '/api/courses/adm'
   const config = await (await fetch(server.origin + '/api/payments/config')).json()
@@ -146,4 +151,41 @@ test('production protects paid study files and lets authenticated students open 
   assert.equal(video.status, 206)
   assert.match(video.headers.get('content-range'), /^bytes 0-31\/\d+$/)
   assert.equal((await video.arrayBuffer()).byteLength, 32)
+
+  for (const [id, hasVideos] of [
+    ['inclusao-na-educacao-infantil', true],
+    ['projetos-de-aula-na-educacao-infantil', false],
+  ]) {
+    await t.test(id + ' saves free study progress without issuing a certificate', async () => {
+      const url = server.origin + '/api/courses/' + id
+      const post = (route, body) => fetch(url + route, {
+        method: 'POST',
+        headers: { ...student, Origin: renderURL, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const response = await fetch(url, { headers: student })
+      assert.equal(response.status, 200)
+      const { course } = await response.json()
+      assert.equal(course.hasAssessment, false)
+      assert.deepEqual(course.modules.map(module => module.number), [1, 2, 3, 4, 5])
+      assert.equal((await post('/modules/2/complete', studyEvidence(id, 2))).status, 409)
+      const head = { method: 'HEAD', headers: student }
+      for (const { number } of course.modules) {
+        const route = '/modules/' + number
+        assert.equal((await fetch(url + route + '/pdf', head)).status, 200)
+        assert.equal((await fetch(url + route + '/video', head)).status, hasVideos ? 200 : 404)
+        const { pdfPages, videoEndPosition } = studyEvidence(id, number)
+        const complete = evidence => post(route + '/complete', evidence)
+        assert.equal((await complete({ pdfPages: pdfPages.slice(1), videoEndPosition })).status, 409)
+        if (hasVideos) assert.equal((await complete({ pdfPages })).status, 409)
+        assert.equal((await complete(hasVideos ? { pdfPages, videoEndPosition } : { pdfPages })).status, 200)
+      }
+      const { progress } = await (await fetch(url, { headers: student })).json()
+      assert.deepEqual(progress.completedModules, [1, 2, 3, 4, 5])
+      assert.ok(progress.modulesCompletedAt)
+      assert.equal(progress.assessment, null)
+      assert.equal((await post('/assessment', { answers: [] })).status, 404)
+      assert.equal((await fetch(url + '/certificate', { headers: student })).status, 403)
+    })
+  }
 })

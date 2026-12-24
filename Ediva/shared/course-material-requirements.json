@@ -446,5 +446,49 @@
       "pdfPages": 8,
       "videoDuration": 134.867
     }
+  ],
+  "inclusao-na-educacao-infantil": [
+    {
+      "pdfPages": 9,
+      "videoDuration": 154.534
+    },
+    {
+      "pdfPages": 7,
+      "videoDuration": 133.334
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": 145.108
+    },
+    {
+      "pdfPages": 7,
+      "videoDuration": 132.667
+    },
+    {
+      "pdfPages": 7,
+      "videoDuration": 124.2
+    }
+  ],
+  "projetos-de-aula-na-educacao-infantil": [
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    },
+    {
+      "pdfPages": 8,
+      "videoDuration": null
+    }
   ]
 }

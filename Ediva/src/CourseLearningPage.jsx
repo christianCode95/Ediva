@@ -10,7 +10,7 @@ function formatDate(timestamp) {
 }
 
 function nextStudyModule(modules, moduleNumber, completedModules, alreadyCompleted) {
-  return modules.find(({ number }) => !completedModules.includes(number))
+  return modules.find(({ number }) => number !== moduleNumber && !completedModules.includes(number))
     ?? (alreadyCompleted ? modules.find(({ number }) => number > moduleNumber) : undefined)
 }
 
@@ -301,7 +301,9 @@ export default function CourseLearningPage({ course }) {
   return (
     <CourseStudyLayout
       course={course}
-      intro="Estude na ordem dos módulos. Para avançar, passe por todas as páginas do PDF e chegue ao fim da videoaula, quando disponível. Você pode pular trechos pela barra do vídeo."
+      intro={modules.some(module => module.videoUrl)
+        ? 'Estude na ordem dos módulos. Para avançar, passe por todas as páginas do PDF e chegue ao fim da videoaula, quando disponível. Você pode pular trechos pela barra do vídeo.'
+        : 'Leia todas as páginas do PDF de cada módulo. O botão para avançar aparece no fim da última página.'}
     >
         <section className="learning-progress learning-progress--overview" aria-labelledby="progress-heading">
           <div className="learning-progress-summary">

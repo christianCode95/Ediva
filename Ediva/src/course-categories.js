@@ -31,7 +31,7 @@ export const courseCategories = [
     id: 'educacao-e-aprendizagem',
     title: 'Educação e Aprendizagem',
     tone: 'green',
-    courseIds: ['aprender-a-aprender', 'redacao-na-pratica', 'secretaria-escolar'],
+    courseIds: ['aprender-a-aprender', 'redacao-na-pratica', 'secretaria-escolar', 'projetos-de-aula-na-educacao-infantil'],
     upcoming: ['Desenvolvimento Pessoal'],
   },
   {
@@ -52,7 +52,7 @@ export const courseCategories = [
     id: 'inclusao-e-acessibilidade',
     title: 'Inclusão e Acessibilidade',
     tone: 'sky',
-    courseIds: [],
+    courseIds: ['inclusao-na-educacao-infantil'],
     upcoming: ['Libras Básico'],
   },
 ]

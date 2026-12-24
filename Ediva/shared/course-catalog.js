@@ -305,6 +305,40 @@ export const courseCatalog = [
     ]
   },
   {
+    "id": "inclusao-na-educacao-infantil",
+    "workloadHours": 20,
+    "hasAssessment": false,
+    "title": "Inclusão na Educação Infantil",
+    "description": "Aprenda a adaptar brincadeiras e rotinas para que todas as crianças participem da turma.",
+    "image": "/inclusao-na-educacao-infantil.svg",
+    "category": "inclusão acessibilidade educação infantil escola diversidade família práticas inclusivas AEE PEI",
+    "folder": "INCLUSAO NA EDUCACAO INFANTIL",
+    "moduleTitles": [
+      "Inclusão: conceitos, direitos e a nova política",
+      "Conhecendo as crianças: desenvolvimento e diversidade",
+      "Práticas inclusivas no dia a dia",
+      "AEE, PEI e o trabalho em equipe",
+      "Família, comunidade e uma escola para todos"
+    ]
+  },
+  {
+    "id": "projetos-de-aula-na-educacao-infantil",
+    "workloadHours": 20,
+    "hasAssessment": false,
+    "title": "Projetos de Aula na Educação Infantil",
+    "description": "Planeje atividades para o berçário, o maternal e o jardim a partir dos interesses das crianças.",
+    "image": "/projetos-de-aula-na-educacao-infantil.svg",
+    "category": "educação infantil aprendizagem planejamento pedagógico plano de aula BNCC creche pré-escola",
+    "folder": "PROJETOS",
+    "moduleTitles": [
+      "Fundamentos do planejamento na educação infantil",
+      "Como montar um projeto de aula",
+      "Berçário: projetos para bebês",
+      "Maternal: projetos para crianças bem pequenas",
+      "Jardim: projetos para crianças pequenas"
+    ]
+  },
+  {
     "title": "Informática Básica",
     "description": "Para o dia a dia e o mercado de trabalho.",
     "image": "/informatica-basica.jpeg",
