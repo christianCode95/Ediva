@@ -594,9 +594,23 @@ function App() {
 
       {routePath === '/como-funciona' && (
       <section className="how-page" aria-labelledby="how-title">
-        <div className="how-page-heading">
-          <h1 id="how-title">Como funciona estudar na EDIVA?</h1>
-          <p>Você pode estudar pelo celular, tablet ou computador e acompanhar seu progresso na área do aluno.</p>
+        <div className="how-page-heading how-guide">
+          <div>
+            <h1 id="how-title">Como funciona estudar na EDIVA?</h1>
+            <p>Veja como escolher um curso, acessar as aulas e acompanhar seu progresso pelo celular, tablet ou computador.</p>
+            <span className="how-guide-details"><ClockIcon />1 min 32 s · Legendas em português</span>
+          </div>
+          <video
+            aria-label="Como usar o site da EDIVA, do cadastro à primeira aula"
+            controls
+            playsInline
+            preload="none"
+            poster={assetLink('/como-funciona.jpg')}
+            src={assetLink('/como-funciona.mp4')}
+          >
+            <track kind="captions" srcLang="pt-BR" label="Português (Brasil)" src={assetLink('/como-funciona.vtt')} />
+            <a href={assetLink('/como-funciona.mp4')}>Abrir o vídeo de apresentação da EDIVA</a>
+          </video>
         </div>
         <section className="benefits-strip how-benefits" aria-label="Vantagens de estudar na EDIVA">
           {benefits.map((benefit) => (

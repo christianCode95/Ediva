@@ -955,12 +955,62 @@ main {
   line-height: 1.12;
 }
 
-.how-page-heading > p:last-child {
+.how-page-heading p {
   max-width: 680px;
   margin: 14px auto 0;
   color: #554878;
   font-size: 16px;
   line-height: 1.6;
+}
+
+.how-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: clamp(20px, 3vw, 40px);
+  padding: clamp(18px, 3vw, 38px);
+  text-align: left;
+}
+
+.how-guide-details {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 18px;
+  color: #552582;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.how-guide-details svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.how-guide video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  background: #16063b;
+  box-shadow: 0 8px 24px rgb(45 18 86 / 14%);
+}
+
+.how-guide video:focus-visible {
+  outline: 3px solid #580fa3;
+  outline-offset: 4px;
+}
+
+@media (max-width: 860px) {
+  .how-guide {
+    grid-template-columns: minmax(0, 1fr);
+    text-align: center;
+  }
 }
 
 .how-benefits {

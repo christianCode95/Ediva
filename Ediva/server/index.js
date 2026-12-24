@@ -580,6 +580,7 @@ function contentTypeFor(pathname) {
     '.pdf': 'application/pdf',
     '.png': 'image/png',
     '.svg': 'image/svg+xml',
+    '.vtt': 'text/vtt; charset=utf-8',
     '.webp': 'image/webp',
     '.webm': 'video/webm',
     '.woff': 'font/woff',
@@ -637,7 +638,8 @@ async function serveFrontend(request, response, pathname) {
   }
 
   const fileRelativePath = relative(distDirectory, filePath)
-  if (payments.config.enforcementEnabled && ['.pdf', '.mp4', '.webm'].includes(extname(filePath).toLowerCase())) {
+  if (payments.config.enforcementEnabled && fileRelativePath !== 'como-funciona.mp4'
+    && ['.pdf', '.mp4', '.webm'].includes(extname(filePath).toLowerCase())) {
     sendJson(response, 404, { error: 'Arquivo não encontrado.' })
     return
   }

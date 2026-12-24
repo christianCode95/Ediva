@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -110,6 +111,29 @@ test('production still refuses to start without any allowed origin', { timeout: 
   const server = await startProductionServer(t)
   assert.equal(server.child.exitCode, 1)
   assert.match(server.failedOutput, /Configure EDIVA_ALLOWED_ORIGINS/)
+})
+
+test('the public guide supports seeking without a student session in production', {
+  timeout: 15000,
+  skip: !existsSync(path.join(appDirectory, 'dist', 'como-funciona.mp4')) && 'Run npm run build to test the public video',
+}, async t => {
+  const server = await startProductionServer(t, { renderURL: 'https://students.onrender.com' })
+  const url = server.origin + '/como-funciona.mp4'
+  const head = await fetch(url, { method: 'HEAD' })
+  assert.equal(head.status, 200)
+  assert.equal(head.headers.get('content-type'), 'video/mp4')
+  assert.equal(head.headers.get('accept-ranges'), 'bytes')
+  const size = Number(head.headers.get('content-length'))
+  assert.ok(size > 64)
+  const range = await fetch(url, { headers: { Range: 'bytes=32-63' } })
+  assert.equal(range.status, 206)
+  assert.equal(range.headers.get('content-range'), 'bytes 32-63/' + size)
+  assert.equal((await range.arrayBuffer()).byteLength, 32)
+
+  const captions = await fetch(server.origin + '/como-funciona.vtt')
+  assert.equal(captions.status, 200)
+  assert.match(captions.headers.get('content-type'), /^text\/vtt/)
+  assert.match(await captions.text(), /^WEBVTT\s+00:00:00\.000 --> /)
 })
 
 test('production protects paid study files and lets authenticated students open free study files', { timeout: 15000 }, async t => {
