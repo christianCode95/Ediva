@@ -17,18 +17,17 @@ O banco é criado em `Ediva/data/ediva.sqlite`. Para configurar outro caminho, c
 
 ## Rotas de conta
 
-- Em `/cadastro`, o aluno cria a conta e recebe um link de confirmação por e-mail no servidor público.
-- Em `/confirmar-email`, o aluno confirma o endereço com o link recebido e a senha definida no cadastro.
-- Em `/entrar`, o aluno acessa a conta.
+- Em `/cadastro` ou `/entrar`, o aluno usa o botão **Continuar com o Google** com uma conta Gmail no servidor público.
+- Quando o cadastro por senha estiver habilitado, `/confirmar-email` recebe o link de confirmação.
 - Em `/conta`, o aluno encontra seus dados, cursos e progresso e pode encerrar a sessão.
 - Em `/privacidade`, o aluno consulta como seus dados são tratados.
 - Em `/comprar`, o aluno escolhe o curso ou o combo e acompanha a confirmação do pagamento.
 
 As senhas são armazenadas com Argon2id. A sessão usa cookie `HttpOnly`, `SameSite=Lax` e, em produção, `Secure`. O banco guarda o hash do token de sessão, não o token original.
 
-Após entrar, o cabeçalho do site mostra “Olá, [primeiro nome]”. Para recuperação de acesso, o aluno pode contatar `edivacursos@gmail.com`. Contas antigas precisam confirmar o e-mail para entrar no servidor público. O progresso permanece vinculado à conta.
+Após entrar, o cabeçalho do site mostra “Olá, [primeiro nome]”. Na primeira entrada com o mesmo Gmail de um cadastro existente, o sistema vincula a conta e preserva o progresso. Se o cadastro antigo ainda estiver sem confirmação de endereço, o aluno precisa informar a senha anterior para concluir o vínculo. Para ajuda com acesso, o aluno pode contatar `edivacursos@gmail.com`.
 
-O modo de desenvolvimento permite testar o cadastro sem SMTP. Para testar o envio, configure um servidor SMTP de teste e um banco descartável.
+O modo de desenvolvimento permite testar o cadastro por senha. Para testar a confirmação por e-mail, configure um servidor SMTP de teste e um banco descartável.
 
 ## Preparar publicação
 
@@ -46,12 +45,12 @@ O `render.yaml` prepara um serviço Node no plano `0.5c-512mb`, com um disco per
 
 O servidor usa `PORT` fornecida pela hospedagem e escuta em `0.0.0.0`. Faça cópias de segurança do volume. O `render.yaml` mantém a leitura do IP encaminhado pelo proxy Cloudflare do Render; em outra hospedagem, configure confiança em proxy somente conforme a infraestrutura usada.
 
-### Confirmação de e-mail e Mercado Pago
+### Login com o Google e Mercado Pago
 
-1. Verifique o domínio de envio no provedor SMTP e configure `EDIVA_SMTP_HOST`, `EDIVA_SMTP_PORT` (587 por padrão), `EDIVA_SMTP_USER`, `EDIVA_SMTP_PASSWORD` e `EDIVA_MAIL_FROM` no painel da hospedagem. O remetente deve ser um endereço autorizado pelo provedor. Teste o cadastro e a confirmação com uma caixa de entrada sua.
+1. No Google Cloud, configure a tela de consentimento para usuários externos e crie uma credencial OAuth do tipo **Aplicativo da Web**. Registre a URL HTTPS da área do aluno seguida de `/api/auth/google/callback` como URI de redirecionamento autorizada. Preencha `EDIVA_GOOGLE_CLIENT_ID` e `EDIVA_GOOGLE_CLIENT_SECRET` no painel da hospedagem e use `EDIVA_GOOGLE_AUTH_REQUIRED=true`. Teste com seu Gmail e disponibilize o aplicativo OAuth ao público quando for lançar. [Login com Google por OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
 2. No Mercado Pago, crie uma integração Checkout Pro e habilite o evento **Pagamentos** nos webhooks. Use `https://seu-servidor/api/payments/webhook` como endereço de notificação. O endereço precisa usar a origem pública da área do aluno. [Notificações do Checkout Pro](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/payment-notifications)
 3. Em uma instalação de testes, use um banco separado e configure `EDIVA_PAYMENTS_MODE=test`. Preencha `EDIVA_MP_ACCESS_TOKEN`, `EDIVA_MP_WEBHOOK_SECRET` e `EDIVA_MP_COLLECTOR_ID` com os dados de teste do Mercado Pago. Valide o checkout, a notificação e a liberação do curso. Para receber valores reais, configure `EDIVA_PAYMENTS_MODE=production` com as credenciais do vendedor de produção. [Compras de teste do Mercado Pago](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro-preferences/integration-test/test-purchases)
-4. Os cursos de 20 horas são gratuitos. A compra de um curso de 40 horas custa R$ 49,90 e o combo de três cursos de 40 horas custa R$ 119,90. Pix, cartões e parcelamento disponíveis são apresentados pelo Checkout Pro conforme a conta e o pagamento.
+4. Para receber por Pix, cadastre uma chave Pix na conta vendedora do Mercado Pago. Os cursos de 20 horas são gratuitos. A compra de um curso de 40 horas custa R$ 49,90 e o combo de três cursos de 40 horas custa R$ 119,90. O Checkout Pro apresenta os meios disponíveis conforme a conta e o pagamento. [Pix no Checkout Pro](https://www.mercadopago.com.br/developers/pt/docs/prestashop/payment-configuration/checkout-pro?scope=prod)
 
 O servidor verifica o pagamento no Mercado Pago antes de liberar o curso. O aluno pode acompanhar o pedido em `/comprar`. Os PDFs e vídeos são entregues por rotas autenticadas. Para manter os arquivos pagos fora do acesso público, coloque os materiais em armazenamento privado antes do lançamento. `EDIVA_MATERIALS_PATH` permite apontar para outra pasta com a mesma estrutura de `Ediva/src/Cursos`. Cópias já publicadas em histórico ou repositórios abertos continuam acessíveis por esses canais.
 
@@ -59,7 +58,7 @@ O servidor verifica o pagamento no Mercado Pago antes de liberar o curso. O alun
 
 Depois de confirmar que a área do aluno está online, crie a variável de repositório `STUDENT_APP_URL` em Settings → Secrets and variables → Actions → Variables, com o endereço HTTPS real do servidor, sem credenciais. Ela é usada no build como `VITE_STUDENT_APP_URL` para gerar os links de acesso aos cursos.
 
-Em Settings → Pages, escolha GitHub Actions como origem. O workflow `Publicar EDIVA no GitHub Pages` começa com execução manual: em Actions, execute-o após configurar `STUDENT_APP_URL`. Ele confere se a API da área do aluno está disponível antes de compilar. Sem essa variável válida e um servidor disponível, o workflow não publica uma versão com links incompletos. O build público usa a base `/Ediva/`, gera as rotas conhecidas e não inclui o banco, os gabaritos nem os arquivos de aulas; esses materiais são servidos pela área do aluno.
+Em Settings → Pages, escolha GitHub Actions como origem. Execute o workflow `Publicar EDIVA no GitHub Pages` manualmente em Actions após configurar `STUDENT_APP_URL`. Para uma URL pública, o workflow verifica se a API responde e se o servidor declara o login obrigatório pelo Google e o checkout de produção habilitados. A validação do login e de uma compra com os provedores deve ocorrer na própria instalação. O build usa a base `/Ediva/` para o catálogo, e a área do aluno entrega os materiais.
 
 Para validar o servidor localmente com a API ativa, use `npm run preview` após `npm run build`. A preparação dos arquivos e do workflow não cria serviços nem confirma uma publicação.
 

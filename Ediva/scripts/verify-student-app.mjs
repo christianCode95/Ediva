@@ -14,18 +14,36 @@ if ((studentURL.protocol !== 'https:' && !localTest)
 }
 
 studentURL.pathname = studentURL.pathname.replace(/\/+$/, '') + '/'
-let response
-try {
-  response = await fetch(new URL('api/health', studentURL), {
-    headers: { Accept: 'application/json' },
-    redirect: 'error',
-    signal: AbortSignal.timeout(15000),
-  })
-} catch {
-  throw new Error('Não foi possível acessar a área do aluno. Confirme a publicação do servidor antes do Pages.')
+async function readStudentConfiguration(path) {
+  try {
+    const response = await fetch(new URL(path, studentURL), {
+      headers: { Accept: 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+    })
+    if (response.ok) return await response.json()
+  } catch {
+    return null
+  }
+  return null
 }
-const health = await response.json().catch(() => null)
-if (!response.ok || health?.status !== 'ok') {
+
+const health = await readStudentConfiguration('api/health')
+if (health?.status !== 'ok') {
   throw new Error('A área do aluno ainda não respondeu corretamente. Confirme a publicação do servidor antes do Pages.')
 }
+
+if (!localTest) {
+  const [auth, payments] = await Promise.all([
+    readStudentConfiguration('api/auth/config'),
+    readStudentConfiguration('api/payments/config'),
+  ])
+  if (auth?.googleAvailable !== true || auth.googleRequired !== true) {
+    throw new Error('Configure o login obrigatório pelo Google na área do aluno antes de publicar.')
+  }
+  if (payments?.checkoutAvailable !== true || payments.enforcementEnabled !== true || payments.testMode !== false) {
+    throw new Error('Configure o Mercado Pago em modo de produção na área do aluno antes de publicar.')
+  }
+}
+
 console.log('Área do aluno disponível. A publicação das páginas públicas pode continuar.')

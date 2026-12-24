@@ -158,6 +158,55 @@
   line-height: 1.55;
 }
 
+.account-google-button {
+  min-height: 44px;
+  padding: 10px 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #747775;
+  border-radius: 4px;
+  color: #1f1f1f;
+  background: #fff;
+  font: 500 .875rem/1.25rem 'Google Sans', Roboto, Arial, sans-serif;
+  text-align: center;
+  text-decoration: none;
+}
+
+.account-google-button:hover {
+  background: #f4f8ff;
+}
+
+.account-google-mark {
+  position: relative;
+  display: block;
+  flex: 0 0 20px;
+  height: 20px;
+  overflow: hidden;
+}
+
+.account-google-mark img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  max-width: none;
+  transform: translate(-50%, -50%);
+}
+
+.account-google-option {
+  margin-bottom: 15px;
+}
+
+.account-google-option p {
+  margin: 14px 0 0;
+  color: #4b3d66;
+  font-size: .875rem;
+  text-align: center;
+}
+
 .account-form {
   display: grid;
   gap: 15px;

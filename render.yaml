@@ -24,16 +24,14 @@ services:
         value: /var/data/course-answer-keys.json
       - key: EDIVA_COURSE_ANSWER_KEYS_JSON
         sync: false
-      - key: EDIVA_SMTP_HOST
+      - key: EDIVA_GOOGLE_AUTH_REQUIRED
+        value: "true"
+      - key: EDIVA_GOOGLE_CLIENT_ID
         sync: false
-      - key: EDIVA_SMTP_USER
-        sync: false
-      - key: EDIVA_SMTP_PASSWORD
-        sync: false
-      - key: EDIVA_MAIL_FROM
+      - key: EDIVA_GOOGLE_CLIENT_SECRET
         sync: false
       - key: EDIVA_PAYMENTS_MODE
-        sync: false
+        value: production
       - key: EDIVA_MP_ACCESS_TOKEN
         sync: false
       - key: EDIVA_MP_WEBHOOK_SECRET

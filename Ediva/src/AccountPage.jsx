@@ -6,7 +6,14 @@ import './AccountPage.css'
 
 const supportEmail = 'edivacursos@gmail.com'
 const brandImage = assetLink('/favicon.png')
+const googleMark = assetLink('/google-signin-mark.png')
 const learningCourses = courseCatalog.filter((course) => course.id && course.moduleTitles?.length)
+const googleErrors = {
+  cancelado: 'A entrada com o Google foi cancelada.',
+  gmail: 'Escolha uma conta com endereço @gmail.com para continuar.',
+  falha: 'Houve um problema ao entrar com o Google. Tente novamente.',
+  conflito: 'Fale com a EDIVA para concluir o vínculo deste Gmail com sua conta.',
+}
 
 function returnQuery(path) {
   return path === '/conta' ? '' : '?redirect=' + encodeURIComponent(path)
@@ -51,9 +58,128 @@ export function AccountFrame({ children, dashboard = false }) {
   )
 }
 
+function GoogleSignIn({ returnPath }) {
+  return (
+    <a className="account-google-button" href={'/api/auth/google/start' + returnQuery(returnPath)}>
+      <span className="account-google-mark" aria-hidden="true"><img src={googleMark} alt="" /></span>
+      Entrar com o Google
+    </a>
+  )
+}
+
+function GoogleAccountLink({ returnPath }) {
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleLink(event) {
+    event.preventDefault()
+    setError('')
+    setSubmitting(true)
+    try {
+      const response = await fetch('/api/auth/google/link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      })
+      const result = await response.json()
+      if (!response.ok || !result.user) {
+        setError(result.error || 'Houve um problema ao vincular sua conta. Tente novamente.')
+        return
+      }
+      setPassword('')
+      window.location.replace(appLink(accountReturnPath(result.redirect)))
+    } catch {
+      setError('A conexão com a EDIVA falhou. Tente novamente.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <AccountFrame>
+      <h1 id="account-title">Vincule seu Gmail</h1>
+      <p className="account-description">Digite a senha que você criou na EDIVA para manter seus cursos, progresso e certificados na mesma conta.</p>
+      <form className="account-form" onSubmit={handleLink}>
+        <label className="account-field">
+          <span>Senha da conta EDIVA</span>
+          <input
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            maxLength={128}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+          />
+        </label>
+        {error && <p className="account-error" role="alert">{error}</p>}
+        <button className="button button-primary account-submit" disabled={submitting} type="submit">
+          {submitting ? 'Vinculando…' : 'Vincular conta'}
+        </button>
+      </form>
+      <div className="account-flow-actions">
+        <a className="button button-outline" href={appLink('/entrar' + returnQuery(returnPath))}>Voltar à entrada</a>
+        <a className="account-forgot" href={`mailto:${supportEmail}`}>Ajuda com o vínculo</a>
+      </div>
+    </AccountFrame>
+  )
+}
+
 export default function AccountPage({ mode }) {
+  const query = new URLSearchParams(window.location.search)
+  const returnPath = accountReturnPath(query.get('redirect'))
+  const errorCode = query.get('erro-google')
+  const googleError = Object.hasOwn(googleErrors, errorCode) ? googleErrors[errorCode] : ''
+  const linking = mode === 'login' && query.get('vincular') === '1'
+  const [config, setConfig] = useState(null)
+  const [configError, setConfigError] = useState(false)
+
+  useEffect(() => {
+    if (linking) return
+    const controller = new AbortController()
+    fetch('/api/auth/config', { signal: controller.signal, cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error()
+        const result = await response.json()
+        if (typeof result.googleAvailable !== 'boolean' || typeof result.googleRequired !== 'boolean') throw new Error()
+        if (!controller.signal.aborted) setConfig(result)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setConfigError(true)
+      })
+    return () => controller.abort()
+  }, [linking])
+
+  if (linking) return <GoogleAccountLink returnPath={returnPath} />
+
+  if (config && !config.googleRequired) {
+    return <PasswordAccess mode={mode} returnPath={returnPath} googleAvailable={config.googleAvailable} googleError={googleError} />
+  }
+
+  return (
+    <AccountFrame>
+      <h1 id="account-title">{mode === 'signup' ? 'Crie sua conta' : 'Entre na sua conta'}</h1>
+      {googleError && <p className="account-error" role="alert">{googleError}</p>}
+      {config?.googleAvailable ? (
+        <>
+          <p className="account-description">Use seu Gmail para acessar a EDIVA e acompanhar seus cursos.</p>
+          <GoogleSignIn returnPath={returnPath} />
+        </>
+      ) : configError || config ? (
+        <p className="account-description" role="alert">
+          A entrada com o Google está indisponível no momento. Tente recarregar a página.
+        </p>
+      ) : (
+        <p className="account-description" role="status">Carregando opções de entrada…</p>
+      )}
+      {(config || configError) && <a className="account-forgot" href={`mailto:${supportEmail}`}>Preciso de ajuda para entrar</a>}
+    </AccountFrame>
+  )
+}
+
+function PasswordAccess({ mode, returnPath, googleAvailable, googleError }) {
   const isSignup = mode === 'signup'
-  const returnPath = accountReturnPath(new URLSearchParams(window.location.search).get('redirect'))
   const authRedirectQuery = returnQuery(returnPath)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -158,6 +284,13 @@ export default function AccountPage({ mode }) {
           ? 'Use um e-mail ao qual você tem acesso para confirmar o cadastro e acompanhar seus cursos.'
           : 'Acesse sua conta EDIVA para continuar sua jornada de aprendizagem.'}
       </p>
+      {googleError && <p className="account-error" role="alert">{googleError}</p>}
+      {googleAvailable && (
+        <div className="account-google-option">
+          <GoogleSignIn returnPath={returnPath} />
+          <p>Ou use seu e-mail e senha da EDIVA</p>
+        </div>
+      )}
 
       <form className="account-form" onSubmit={handleSubmit}>
         {isSignup && (
@@ -414,7 +547,7 @@ export function PrivacyPage() {
         </p>
 
         <h2>Dados utilizados</h2>
-        <p>Ao criar uma conta, você informa seu nome, e-mail e senha. A EDIVA usa o e-mail para identificar sua conta e enviar o link de confirmação. A senha é protegida por uma função de hash. Um cookie de sessão protegido mantém você conectado. O servidor também recebe dados técnicos da conexão para entregar o site e limitar tentativas abusivas.</p>
+        <p>Ao entrar com o Google, a EDIVA recebe o nome, o endereço Gmail confirmado e um identificador da conta para vincular seu acesso. Para contas criadas com senha na EDIVA, usamos o e-mail para enviar o link de confirmação e protegemos a senha com uma função de hash. Um cookie de sessão protegido mantém você conectado. O servidor também recebe dados técnicos da conexão para entregar o site e limitar tentativas abusivas.</p>
 
         <h2>Finalidade e armazenamento</h2>
         <p>Esses dados são usados para criar sua conta, autenticar seu acesso, manter sua sessão, registrar o progresso nos módulos, os resultados das avaliações e certificados, e proteger o serviço. As contas e o progresso ficam no banco de dados do servidor EDIVA. O cookie de sessão expira em até 30 dias e é removido quando você encerra a sessão.</p>

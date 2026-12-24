@@ -14,6 +14,8 @@ import { learningCourses } from './course-catalog.js'
 import { courseMaterialFile } from './course-materials.js'
 import { canUseCertificateTemplate, createCertificatePdf } from './certificate-pdf.js'
 import { createVerificationMailer, emailVerificationLifetimeMs, isEmailAddress } from './verification-mail.js'
+import { createGoogleAuth } from './google-auth.js'
+import { createGoogleAccounts, googleFlowLifetimeMs } from './google-accounts.js'
 import { createPayments } from './payments.js'
 import { hasReadAllPages, hasReachedVideoEnd } from '../shared/study-evidence.js'
 import { accountReturnPath } from '../shared/account-return-path.js'
@@ -39,6 +41,9 @@ if (!['development', 'production'].includes(process.env.NODE_ENV)) {
 }
 const isProduction = process.env.NODE_ENV === 'production'
 const verificationMailer = createVerificationMailer(process.env, isProduction)
+const googleAuth = createGoogleAuth({ isProduction })
+const googleFlowCookieName = 'ediva_google_flow'
+const browserTokenPattern = /^[A-Za-z0-9_-]{43}$/
 const verificationResendDelayMs = 60_000
 const sessionCookieName = 'ediva_session'
 const sessionDurationSeconds = 60 * 60 * 24 * 30
@@ -180,6 +185,7 @@ const saveCourseAssessment = database.prepare(`
   WHERE course_assessment_results.completed_at IS NULL
 `)
 
+const googleAccounts = createGoogleAccounts(database)
 const payments = createPayments({ database, isProduction })
 
 function requireCourseAccess(response, user, courseId) {
@@ -240,6 +246,7 @@ const findSessionUser = database.prepare(`
   INNER JOIN users ON users.id = sessions.user_id
   WHERE sessions.token_hash = ? AND sessions.expires_at > ?
     AND (? = 0 OR users.email_verified_at IS NOT NULL)
+    AND (? = 0 OR users.google_subject IS NOT NULL)
 `)
 const deleteUserSessions = database.prepare('DELETE FROM sessions WHERE user_id = ?')
 const verifyEmail = database.transaction((userId, digest) => {
@@ -322,8 +329,131 @@ function clearSession(response, request) {
 
 function currentUser(request) {
   const token = cookieValue(request, sessionCookieName)
-  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null
-  return findSessionUser.get(tokenDigest(token), Date.now(), Number(verificationMailer.required)) || null
+  if (!token || !browserTokenPattern.test(token)) return null
+  return findSessionUser.get(
+    tokenDigest(token), Date.now(), Number(verificationMailer.required), Number(googleAuth.required),
+  ) || null
+}
+
+function setGoogleFlowCookie(response, value, maxAge) {
+  const secure = isProduction ? '; Secure' : ''
+  response.appendHeader('Set-Cookie', `${googleFlowCookieName}=${value}; Max-Age=${maxAge}; Path=/api/auth/google; HttpOnly; SameSite=Lax${secure}`)
+}
+
+function redirectLogin(response, location) {
+  response.writeHead(303, { Location: location, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' })
+  response.end()
+}
+
+function loginPageWithGoogleMessage(key, value, returnPath = '/conta') {
+  return '/entrar?' + new URLSearchParams({ [key]: value, redirect: returnPath })
+}
+
+function startGoogleLogin(request, response, requestUrl) {
+  const returnPath = accountReturnPath(requestUrl.searchParams.get('redirect'))
+  if (!googleAuth.available) {
+    redirectLogin(response, loginPageWithGoogleMessage('erro-google', 'falha', returnPath))
+    return
+  }
+  const publicUrl = new URL(googleAuth.callbackUrl)
+  if (request.headers.host !== publicUrl.host) {
+    const startUrl = new URL('/api/auth/google/start', publicUrl)
+    startUrl.searchParams.set('redirect', returnPath)
+    redirectLogin(response, startUrl.href)
+    return
+  }
+  const waitSeconds = consumeRateLimit(`google-start:${clientAddress(request)}`, 30, 15 * 60 * 1000)
+  if (waitSeconds) {
+    sendJson(response, 429, { error: 'Aguarde para tentar entrar novamente.' }, { 'Retry-After': String(waitSeconds) })
+    return
+  }
+
+  const attempt = googleAuth.begin()
+  const browser = randomBytes(32).toString('base64url')
+  googleAccounts.saveAttempt(attempt, browser, returnPath)
+  setGoogleFlowCookie(response, browser, googleFlowLifetimeMs / 1000)
+  redirectLogin(response, attempt.url)
+}
+
+async function completeGoogleLogin(request, response, requestUrl) {
+  const browser = cookieValue(request, googleFlowCookieName)
+  const state = requestUrl.searchParams.get('state')
+  const attempt = browserTokenPattern.test(browser || '') && browserTokenPattern.test(state || '')
+    ? googleAccounts.takeAttempt(state, browser)
+    : null
+  if (!attempt) {
+    redirectLogin(response, loginPageWithGoogleMessage('erro-google', 'falha'))
+    return
+  }
+  const fail = error => {
+    setGoogleFlowCookie(response, '', 0)
+    redirectLogin(response, loginPageWithGoogleMessage('erro-google', error, attempt.returnPath))
+  }
+  if (requestUrl.searchParams.get('error')) {
+    fail(requestUrl.searchParams.get('error') === 'access_denied' ? 'cancelado' : 'falha')
+    return
+  }
+  const code = requestUrl.searchParams.get('code')
+  if (!code || code.length > 4096 || !googleAuth.available) {
+    fail('falha')
+    return
+  }
+
+  let identity
+  try {
+    identity = await googleAuth.exchange({ code, codeVerifier: attempt.codeVerifier, nonce: attempt.nonce })
+  } catch (error) {
+    fail(error?.code === 'google_gmail_required' ? 'gmail' : 'falha')
+    return
+  }
+  const account = googleAccounts.acceptIdentity(identity, browser, attempt.returnPath)
+  if (account.conflict) {
+    fail('conflito')
+    return
+  }
+  if (account.requiresLink) {
+    setGoogleFlowCookie(response, browser, googleFlowLifetimeMs / 1000)
+    redirectLogin(response, loginPageWithGoogleMessage('vincular', '1', account.returnPath))
+    return
+  }
+  startSession(response, account.user.id, request)
+  setGoogleFlowCookie(response, '', 0)
+  redirectLogin(response, account.returnPath)
+}
+
+async function linkExistingGoogleAccount(request, response) {
+  if (!requestOriginIsAllowed(request)) {
+    sendJson(response, 403, { error: 'Origem da solicitação não permitida.' })
+    return
+  }
+  const browser = cookieValue(request, googleFlowCookieName)
+  const pending = googleAuth.available && browserTokenPattern.test(browser || '') && googleAccounts.pendingLink(browser)
+  if (!pending) {
+    sendJson(response, 409, { error: 'O vínculo expirou. Entre pelo Google novamente.' })
+    return
+  }
+  const waitSeconds = Math.max(
+    consumeRateLimit(`google-link:ip:${clientAddress(request)}`, 20, 15 * 60 * 1000),
+    consumeRateLimit(`google-link:user:${pending.userId}`, 8, 15 * 60 * 1000),
+  )
+  if (waitSeconds) {
+    sendJson(response, 429, { error: 'Aguarde para tentar vincular a conta novamente.' }, { 'Retry-After': String(waitSeconds) })
+    return
+  }
+  const { password } = await readJson(request)
+  if (typeof password !== 'string' || !password || [...password].length > 128
+    || !await argon2.verify(pending.passwordHash, password)) {
+    sendJson(response, 401, { error: 'Confira a senha da sua conta na EDIVA.' })
+    return
+  }
+  const account = googleAccounts.link(browser, pending)
+  if (!account) {
+    sendJson(response, 409, { error: 'O vínculo expirou. Entre pelo Google novamente.' })
+    return
+  }
+  startSession(response, account.user.id, request)
+  setGoogleFlowCookie(response, '', 0)
+  sendJson(response, 200, { user: account.user, redirect: account.returnPath })
 }
 
 function requestOriginIsAllowed(request) {
@@ -592,6 +722,28 @@ const server = createServer(async (request, response) => {
 
     if (pathname === '/api/auth/me' && request.method === 'GET') {
       sendJson(response, 200, { user: currentUser(request) })
+      return
+    }
+
+    if (pathname === '/api/auth/config' && request.method === 'GET') {
+      sendJson(response, 200, { googleAvailable: googleAuth.available, googleRequired: googleAuth.required })
+      return
+    }
+    if (pathname === '/api/auth/google/start' && request.method === 'GET') {
+      startGoogleLogin(request, response, requestUrl)
+      return
+    }
+    if (pathname === '/api/auth/google/callback' && request.method === 'GET') {
+      await completeGoogleLogin(request, response, requestUrl)
+      return
+    }
+    if (pathname === '/api/auth/google/link' && request.method === 'POST') {
+      await linkExistingGoogleAccount(request, response)
+      return
+    }
+    if (googleAuth.required && request.method === 'POST'
+      && ['/api/auth/register', '/api/auth/login', '/api/auth/verify-email', '/api/auth/resend-verification'].includes(pathname)) {
+      sendJson(response, 403, { googleRequired: true, error: 'Entre com uma conta Gmail pelo Google.' })
       return
     }
 
@@ -1012,6 +1164,7 @@ const server = createServer(async (request, response) => {
 const cleanupTimer = setInterval(() => {
   const now = Date.now()
   database.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now)
+  googleAccounts.cleanup(now)
 }, 60 * 60 * 1000)
 cleanupTimer.unref()
 
